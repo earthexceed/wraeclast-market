@@ -19,6 +19,8 @@ export default class ItemResultsEnhance extends Service {
   itemResults: ItemResults;
 
   private resultsObserver: MutationObserver;
+  // Watches the body for the trade app (#trade) to mount when the content script runs before it.
+  private bootObserver: MutationObserver;
   private enhancerServices: ItemResultsEnhancerService[] = [];
 
   @enqueueTask
@@ -41,7 +43,29 @@ export default class ItemResultsEnhance extends Service {
 
   async initialize() {
     const tradeAppElement = window.document.getElementById('trade');
-    if (!tradeAppElement || !tradeAppElement.parentElement) return;
+    if (tradeAppElement && tradeAppElement.parentElement) {
+      await this.setup(tradeAppElement);
+      return;
+    }
+
+    // The content script can run before the trade app (#trade) has mounted. Rather than give up —
+    // which left the results un-enhanced until a manual refresh — watch the body and set up as soon
+    // as #trade appears. Fire-and-forget so app boot isn't blocked; self-disconnects once found, and
+    // a safety timeout drops it if this isn't actually a trade page.
+    this.bootObserver = new MutationObserver(() => {
+      const element = window.document.getElementById('trade');
+      if (element && element.parentElement) {
+        this.bootObserver.disconnect();
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises
+        this.setup(element);
+      }
+    });
+    this.bootObserver.observe(window.document.body, {childList: true, subtree: true});
+    window.setTimeout(() => this.bootObserver && this.bootObserver.disconnect(), 15000);
+  }
+
+  private async setup(tradeAppElement: HTMLElement) {
+    if (this.resultsObserver) return; // already set up (e.g. boot observer raced with a present #trade)
 
     // Debounced: the enhancers mutate the same subtree this observer watches
     // (appending buttons, toggling [bt-enhanced]), so an undebounced callback
@@ -54,7 +78,7 @@ export default class ItemResultsEnhance extends Service {
 
     this.resultsObserver = new MutationObserver(handleResultsMutation);
 
-    this.resultsObserver.observe(tradeAppElement.parentElement, {
+    this.resultsObserver.observe(tradeAppElement.parentElement as HTMLElement, {
       childList: true,
       subtree: true,
     });
@@ -63,6 +87,12 @@ export default class ItemResultsEnhance extends Service {
       this.enhancerServices,
       (enhancer) => enhancer.initialize && enhancer.initialize()
     );
+
+    // Enhance any results already on the page before the observer attached (e.g. opening a saved
+    // search directly) — otherwise they'd stay un-enhanced until the next DOM mutation, which is the
+    // main reason the toolkit "sometimes didn't load".
+    // eslint-disable-next-line @typescript-eslint/no-floating-promises
+    (this.enhanceTask as Task).perform();
   }
 
   registerEnhancerService(enhancerService: ItemResultsEnhancerService) {
