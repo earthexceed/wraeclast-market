@@ -34,12 +34,17 @@ export default class RollQuality extends Service implements ItemResultsEnhancerS
   enhance(itemElement: HTMLElement): void {
     if (itemElement.querySelector(`.${BADGE_CLASS}`)) return; // guard against re-injection
 
+    // Catalyst/quality boosts the DISPLAYED value of matching mods, but the tier ranges are base —
+    // so a quality-scaled mod's value is divided back to base before its roll % is computed.
+    const itemQuality = this.readItemQuality(itemElement);
+
     itemElement.querySelectorAll<HTMLElement>(MOD_SELECTOR).forEach((mod) => {
       const label = mod.querySelector<HTMLElement>('.lc.l');
       const valueSpan = mod.querySelector<HTMLElement>('[data-field^="stat."]');
       if (!label || !valueSpan) return;
 
-      const quality = this.computeQuality(label.textContent || '', valueSpan.textContent || '');
+      const valueText = valueSpan.textContent || '';
+      const quality = this.computeQuality(label.textContent || '', valueText, this.qualityDivisor(itemQuality, valueText));
       if (!quality) return;
 
       // Anchor the badge to the mod ROW (vertically centred on it via CSS, at a fixed left gutter)
@@ -53,12 +58,14 @@ export default class RollQuality extends Service implements ItemResultsEnhancerS
     });
   }
 
-  // Compute a mod's roll %, or null to skip it.
-  private computeQuality(labelText: string, valueText: string): {percent: number; over: boolean} | null {
+  // Compute a mod's roll %, or null to skip it. `divisor` un-does any catalyst/quality boost on the
+  // displayed value (1 when the mod isn't quality-scaled) so the roll is measured against the base
+  // tier range.
+  private computeQuality(labelText: string, valueText: string, divisor: number): {percent: number; over: boolean} | null {
     const brackets = labelText.match(/\[[^\]]+\]/g);
     if (!brackets || brackets.length === 0) return null;
     // Strip "(≥N, Desecrated)" item-level-requirement annotations so they don't count as roll values.
-    const values = this.parseNumbers(valueText.replace(/\([^)]*\)/g, ''));
+    const values = this.parseNumbers(valueText.replace(/\([^)]*\)/g, '')).map((v) => v / divisor);
     if (values.length === 0) return null;
 
     // EXACT: a single tier bracket whose sub-ranges (split on " to " for "Adds X to Y" mods) pair
@@ -107,6 +114,29 @@ export default class RollQuality extends Service implements ItemResultsEnhancerS
   private parseNumbers(text: string): number[] {
     const matches = text.match(NUMBER_PATTERN);
     return matches ? matches.map((n) => parseFloat(n)).filter((n) => Number.isFinite(n)) : [];
+  }
+
+  // The item's catalyst quality, e.g. "Quality (Physical Modifiers): +40%" → {percent: 40, words:
+  // ["Physical"]}. Jewellery mod values are DISPLAYED already boosted by this (the tier ranges are
+  // base), so a matching mod's value must be divided back down. Returns null when there's no
+  // category quality (0%, or a plain "Quality: +N%" with no "(… Modifiers)" tag).
+  private readItemQuality(itemElement: HTMLElement): {percent: number; words: string[]} | null {
+    const text = itemElement.querySelector('.item-property span[data-field="quality"]')?.textContent || '';
+    const percent = parseInt((text.match(/(\d+)\s*%/) || [])[1] || '0', 10);
+    if (!percent) return null;
+    const label = (text.match(/\(([^)]+?)\s*Modifiers?\)/i) || [])[1] || '';
+    const words = label.split(/[^A-Za-z]+/).filter((word) => word && word.toLowerCase() !== 'and');
+    return words.length ? {percent, words} : null;
+  }
+
+  // How much to divide a mod's displayed value by to recover its pre-quality (base) value: 1 unless
+  // the item has category quality AND the mod is in that category — detected by the mod text
+  // containing the category word (e.g. "Physical"), which covers "Adds … Physical Damage" and
+  // "Leech …% of Physical Attack Damage" alike.
+  private qualityDivisor(quality: {percent: number; words: string[]} | null, valueText: string): number {
+    if (!quality) return 1;
+    const scaled = quality.words.some((word) => new RegExp(`\\b${word}\\b`, 'i').test(valueText));
+    return scaled ? 1 + quality.percent / 100 : 1;
   }
 
   // Average roll position across the value(s). The lower bound is clamped to 0, but NOT the upper:
