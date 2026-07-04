@@ -222,9 +222,13 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
       if (!Number.isNaN(min)) value.min = min;
       if (!Number.isNaN(max)) value.max = max;
 
+      // Local/global stats carry a "(Local)"/"(Global)" scope suffix in the search FORM template
+      // ("# to Armour (Local)") that the item's mod display text ("+262 to Armour") doesn't have, so
+      // strip it before building the needle — otherwise those mods never pre-tick after an Apply.
+      const template = filter.text.replace(/\s*\((?:Local|Global)\)\s*$/i, '');
       return {
         namespace: filter.namespace,
-        needle: new RegExp(escapeRegex(filter.text).replace(/#/g, '[\\+\\-]?\\d+'), 'i'),
+        needle: new RegExp(escapeRegex(template).replace(/#/g, '[\\+\\-]?\\d+'), 'i'),
         value,
       };
     });
