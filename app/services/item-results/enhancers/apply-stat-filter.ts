@@ -226,9 +226,11 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
       // ("# to Armour (Local)") that the item's mod display text ("+262 to Armour") doesn't have, so
       // strip it before building the needle — otherwise those mods never pre-tick after an Apply.
       const template = filter.text.replace(/\s*\((?:Local|Global)\)\s*$/i, '');
+      // The `#` placeholder must match DECIMAL values too (e.g. "Leech 6.18% of …", crit chance,
+      // attack speed) — an integer-only pattern left those mods un-ticked.
       return {
         namespace: filter.namespace,
-        needle: new RegExp(escapeRegex(template).replace(/#/g, '[\\+\\-]?\\d+'), 'i'),
+        needle: new RegExp(escapeRegex(template).replace(/#/g, '[\\+\\-]?\\d+(?:\\.\\d+)?'), 'i'),
         value,
       };
     });
