@@ -17,8 +17,6 @@ const COPIED_FEEDBACK_MS = 1500;
 // The full rendered item (name → bottom). NOTE: `.itemRendered` is only the icon
 // box — the item text lives in `.item-popup`.
 const ITEM_POPUP_SELECTOR = '.item-popup';
-// The Apply button is rendered by the apply-stat-filter enhancer; we stack below it.
-const APPLY_BUTTON_SELECTOR = '.bt-apply-stat-filter-button';
 // Controls this extension injects into the item — excluded from the copied text so our UI
 // ("Apply"/"Copy"/min-max, the Quality box, the corrupted quick-filter, the Mageblood tooltips +
 // summary) never leaks into the PoB paste.
@@ -77,13 +75,11 @@ export default class CopyItem extends Service implements ItemResultsEnhancerServ
     const iconElement = itemElement.querySelector<HTMLImageElement>('.icon img');
     if (!isPobImportable(iconElement?.src)) return;
 
-    // The Apply button (apply-stat-filter runs earlier) is the vertical anchor: the copy bar
-    // sits at the same height on the LEFT, in the otherwise-empty bottom-left corner. No Apply
-    // button (modless item / enhancer disabled) means no anchor — skip.
-    const applyButton = itemElement.querySelector<HTMLElement>(APPLY_BUTTON_SELECTOR);
-    if (!applyButton || !applyButton.parentElement) return;
-
-    const bar = getCopyBar(applyButton);
+    // getCopyBar anchors to the Apply button (apply-stat-filter runs earlier) when it exists, and
+    // otherwise falls back to the left icon gutter — so PoB-importable items with no filterable
+    // stats (unique jewels whose only lines are "Allocates …" enchant mods, implicit-only items)
+    // still get a Copy-for-PoB button.
+    const bar = getCopyBar(itemElement);
     if (bar.querySelector('.bt-copy-item-button')) return; // guard against double-enhance
 
     bar.appendChild(this.renderCopyButton());

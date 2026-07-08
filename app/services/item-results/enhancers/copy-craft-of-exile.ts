@@ -16,8 +16,6 @@ const COPIED_FEEDBACK_MS = 1500;
 
 // The rendered item (header → mods) lives in `.item-popup`.
 const ITEM_POPUP_SELECTOR = '.item-popup';
-// The Apply button (apply-stat-filter) anchors the copy bar this button shares with Copy-for-PoB.
-const APPLY_BUTTON_SELECTOR = '.bt-apply-stat-filter-button';
 
 // "anvil-impact" by Lorc — game-icons.net, CC BY 3.0. Foreground path only, currentColor.
 const ANVIL_ICON_PATH =
@@ -35,8 +33,8 @@ export default class CopyCraftOfExile extends Service implements ItemResultsEnha
   @service('flash-messages')
   flashMessages: FlashMessages;
 
-  // Runs before copy-item (alphabetical), so the Copy-for-PoB button doesn't exist yet —
-  // we anchor to the Apply button and stack one row above where Copy-for-PoB will land.
+  // Runs before copy-item (alphabetical), so it's this enhancer that creates the shared copy bar
+  // (getCopyBar); Copy-for-PoB reuses it. CSS `order` keeps PoB left of CoE regardless.
   slug = 'copy-craft-of-exile';
 
   private pendingFeedback: {button: HTMLButtonElement; timeout: ReturnType<typeof setTimeout>} | null = null;
@@ -45,10 +43,9 @@ export default class CopyCraftOfExile extends Service implements ItemResultsEnha
     const iconElement = itemElement.querySelector<HTMLImageElement>('.icon img');
     if (!isPobImportable(iconElement?.src)) return;
 
-    const applyButton = itemElement.querySelector<HTMLElement>(APPLY_BUTTON_SELECTOR);
-    if (!applyButton || !applyButton.parentElement) return;
-
-    const bar = getCopyBar(applyButton);
+    // getCopyBar anchors to the Apply button when present, else falls back to the left icon gutter,
+    // so items with no filterable stats still get the copy bar (shared with Copy-for-PoB).
+    const bar = getCopyBar(itemElement);
     if (bar.querySelector('.bt-copy-coe-button')) return; // guard against double-enhance
 
     bar.appendChild(this.renderCopyButton(this.hasUnsupportedMod(itemElement)));

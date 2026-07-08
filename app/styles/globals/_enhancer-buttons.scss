@@ -32,6 +32,14 @@
   z-index: 2;
 }
 
+// Fallback state for PoB-importable items with no filterable stats (unique jewels whose only lines
+// are "Allocates …" enchant mods, implicit-only items): with no Apply button to take a `top` from,
+// the bar positions itself at the same card bottom-left, just below the last content line (top set
+// inline per row). Lift it above neighbouring content since it hangs at the card's bottom edge.
+.bt-copy-buttons--fallback {
+  z-index: 3;
+}
+
 // Keep Copy-for-PoB left of Copy-for-CoE regardless of which enhancer ran first.
 .bt-copy-item-button {
   order: 0;

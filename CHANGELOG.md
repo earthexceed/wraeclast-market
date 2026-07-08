@@ -31,6 +31,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   the same Legacy — their combined tier label was bleeding a "+" into the mod name), and no longer
   includes our own UI (the Quality box, the Corrupted quick-filter, the roll-quality pills) in the
   pasted text.
+- **Copy buttons now appear on items with no filterable stats** — unique jewels whose only lines are
+  "Allocates …" (Megalomaniac, Grand Spectrum) and other items without rollable mods were missing
+  the Copy for PoB / CoE buttons, because the buttons were anchored to the Apply button (which those
+  items don't get). The copy bar now falls back to the item's icon corner when there's no Apply
+  button.
 
 ## [2.3.0] — Mageblood Legacy effects (PoE 2)
 
