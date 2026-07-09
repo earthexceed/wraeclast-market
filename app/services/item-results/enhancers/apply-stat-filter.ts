@@ -19,11 +19,16 @@ import {escapeRegex} from 'better-trading/utilities/escape-regex';
 // lines, and the mods that are permanently bound to the item and still carry a real,
 // filterable trade stat id — fractured (Fracturing Orb), desecrated, and crafted
 // (bench) mods, whose value spans use `stat.fractured.*` / `stat.desecrated.*` /
-// `stat.crafted.*` ids (all verified filterable on trade2). We still exclude
-// implicit / rune / veiled mods: runes are swappable (not the item's own rolls),
-// implicits are base-determined, and veiled mods are unrevealed (no known stat yet).
+// `stat.crafted.*` ids (all verified filterable on trade2), plus enchant mods: a
+// Megalomaniac's "Allocates X" lines are `item-mod--enchant` whose data-field is the
+// EXACT filter id (`stat.enchant.stat_2954116742|<passive>` — the passive option is
+// baked into the id after the `|`; value stays `{}`), verified to work in both the
+// `and` and `not` groups. These render as presence-only controls (single "[1]" label,
+// no range). We still exclude implicit / rune / veiled mods: runes are swappable (not
+// the item's own rolls), implicits are base-determined, and veiled mods are
+// unrevealed (no known stat yet).
 const MODS_SELECTOR =
-  '.explicitMod,.pseudoMod,.item-mod--explicit,.item-mod--pseudo,.item-mod--fractured,.item-mod--desecrated,.item-mod--crafted';
+  '.explicitMod,.pseudoMod,.item-mod--explicit,.item-mod--pseudo,.item-mod--fractured,.item-mod--desecrated,.item-mod--crafted,.item-mod--enchant';
 // trade2 tags each mod's value span with its exact stat id, e.g.
 // data-field="stat.explicit.stat_2482852589" — this is the real id (correct
 // local/global variant), far more reliable than matching on display text.

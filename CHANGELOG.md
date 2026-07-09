@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   search re-runs in place (no Apply needed) — click again to un-exclude. Excluded mods glow red,
   survive the re-run, and a search that already has Not filters shows them pre-marked. Hovering the
   button shows the same themed tooltip as the copy buttons.
+- **Filter controls on "Allocates …" mods** — a Megalomaniac's (and other enchant-mod items')
+  "Allocates X" lines now get the checkbox + **Ø** controls too, so you can require or exclude
+  specific notables straight from the results.
 
 ### Fixed
 
