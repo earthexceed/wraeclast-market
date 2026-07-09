@@ -12,6 +12,7 @@ A browser extension that enhances the pathofexile.com trade site experience for 
 
 - Works on both **Path of Exile** and **Path of Exile 2** trade sites
 - **Apply stat filters from results** — inline min/max inputs + one-click Apply that re-runs your search in place (no page reload, so it's fast and light on the trade site's rate limits); untick a mod to drop its filter
+- **Per-mod "Not" exclude** — a small **Ø** button beside each mod's checkbox instantly adds that mod to the search's **Not** group and re-runs in place (no Apply needed); click again to un-exclude
 - **Copy for PoB** — one-click export an item to import into Path of Building
 - **Copy for CoE** — one-click export an item to import into [Craft of Exile](https://www.craftofexile.com/) (PoE 2)
 - **Roll quality %** — each rolled prefix/suffix shows how high it rolled within its tier range, as a colour-graded pill beside the item (**red → green**; **rainbow** for corrupted over-rolls). Network-free — read straight from the trade card

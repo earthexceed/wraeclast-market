@@ -3,6 +3,32 @@
 All notable changes to **Wraeclast Market** are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.5.0] — Per-mod "Not" exclude & fixes
+
+### Added
+
+- **Per-mod "Not" (exclude) button** — every filterable mod row gets a small **Ø** button next to
+  its checkbox. Click it and that mod is instantly added to the search's **Not** group and the
+  search re-runs in place (no Apply needed) — click again to un-exclude. Excluded mods glow red,
+  survive the re-run, and a search that already has Not filters shows them pre-marked. Hovering the
+  button shows the same themed tooltip as the copy buttons.
+
+### Fixed
+
+- **Copy buttons now appear on items with no filterable stats** — unique jewels whose only lines are
+  "Allocates …" (Megalomaniac, Grand Spectrum) and other items without rollable mods were missing
+  the Copy for PoB / CoE buttons, because the buttons were anchored to the Apply button (which those
+  items don't get). The copy bar now places itself at the same card bottom-left spot when there's no
+  Apply button.
+- **Roll quality % accounts for catalyst quality** — a quality-boosted mod's displayed value is now
+  de-qualified before computing its roll, so e.g. a 40%-quality Breach Ring's "Adds 21 to 40
+  Physical Damage" no longer reads as an impossible 154%.
+- **The toolkit sometimes didn't load** when opening a saved search directly — the enhancers now
+  wait for the trade app to mount and run an initial pass over results that are already on the page.
+- **Stat-filter checkboxes pre-tick reliably** — mods whose search-form template carries a
+  "(Local)"/"(Global)" suffix (e.g. "# to Armour (Local)") and mods with decimal values (e.g.
+  "Leech 6.18% of Physical Attack Damage as Mana") were never re-ticked after an Apply.
+
 ## [2.4.0] — Roll quality %, Corrupted quick-filter & copy fixes
 
 ### Added
@@ -31,11 +57,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   the same Legacy — their combined tier label was bleeding a "+" into the mod name), and no longer
   includes our own UI (the Quality box, the Corrupted quick-filter, the roll-quality pills) in the
   pasted text.
-- **Copy buttons now appear on items with no filterable stats** — unique jewels whose only lines are
-  "Allocates …" (Megalomaniac, Grand Spectrum) and other items without rollable mods were missing
-  the Copy for PoB / CoE buttons, because the buttons were anchored to the Apply button (which those
-  items don't get). The copy bar now falls back to the item's icon corner when there's no Apply
-  button.
 
 ## [2.3.0] — Mageblood Legacy effects (PoE 2)
 

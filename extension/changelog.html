@@ -41,10 +41,15 @@
     <img class="logo" src="logo.png" alt="Wraeclast Market logo">
     <h1>WRAECLAST MARKET</h1>
     <div class="sub">What's New</div>
-    <span class="ver">v2.4.0 · Path of Exile 1 &amp; 2</span>
+    <span class="ver">v2.5.0 · Path of Exile 1 &amp; 2</span>
   </header>
 
   <p class="intro">Thanks for updating! Here's what's new — and everything this tool adds to the Path of Exile trade site.</p>
+
+  <div class="card">
+    <h2>Per-mod "Not" exclude <span class="new">NEW</span></h2>
+    <p>Every filterable mod row gets a small <strong>Ø</strong> button next to its checkbox. Click it and that mod is instantly added to the search's <strong>Not</strong> group and the search re-runs <strong>in place</strong> — no Apply needed; click again to un-exclude. Excluded mods glow <span style="color:#ff5b52;font-weight:bold">red</span>, survive the re-run, and a search that already carries Not filters shows them pre-marked.</p>
+  </div>
 
   <div class="card">
     <h2>Roll quality % <span class="new">NEW</span></h2>
@@ -59,8 +64,12 @@
   </div>
 
   <div class="card">
-    <h2>Copy fixes</h2>
+    <h2>Fixes</h2>
     <ul>
+      <li><strong>Copy buttons</strong> now appear on items with no filterable mods (e.g. a Megalomaniac jewel whose only lines are "Allocates …") — they sit in the usual bottom-left spot.</li>
+      <li><strong>Roll quality %</strong> accounts for catalyst quality — a 40%-quality ring's boosted values no longer read as impossible over-rolls.</li>
+      <li>The toolkit <strong>sometimes didn't load</strong> when opening a saved search directly — fixed.</li>
+      <li><strong>Stat-filter checkboxes pre-tick reliably</strong> — "(Local)"-suffixed mods (e.g. Armour) and decimal-value mods (e.g. Leech, crit chance) now re-tick after an Apply.</li>
       <li><strong>Copy for PoB</strong> no longer leaks a stray "+" onto duplicated mods (e.g. a Mageblood with two of the same Legacy), nor any of the extension's own UI (the Quality box, the Corrupted toggle, the roll-quality pills).</li>
       <li><strong>Copy for CoE</strong> is greyed out on items with "± Prefix/Suffix Modifier allowed" mods, which Craft of Exile can't import yet (hover the button to see why).</li>
       <li>The quality simulator is hidden on corrupted rings &amp; amulets — a corrupted item can't take catalysts.</li>
