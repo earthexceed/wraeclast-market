@@ -60,6 +60,8 @@ interface InjectedControl {
   minInput?: HTMLInputElement;
   maxInput?: HTMLInputElement;
   enabledInput: HTMLInputElement;
+  // The red "Ø" toggle that excludes this mod (adds it to the search's `not` group) on click.
+  notButton: HTMLButtonElement;
   wrapper: HTMLElement;
 }
 
@@ -161,6 +163,9 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
   // which mods it filters on, without an extra trade2 request.
   private formFilters: FormFilter[] = [];
 
+  // Same, for the search's `not` group (excluded stats) — used to pre-mark the per-mod Not toggles.
+  private notFormFilters: FormFilter[] = [];
+
   private cachedSlug: string | null = null;
   // Whether the current search's active filters are already known (restored from our own
   // recent Apply via sessionStorage). All other pre-checking comes from the network-free
@@ -183,6 +188,8 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     // Read the active stat filters straight from the search form (network-free) so we
     // can pre-tick matching mods on render — covers a plain top-bar Search.
     this.formFilters = this.buildFormFilters();
+    // And the excluded ("Not") stats, to pre-mark the Not toggles the same network-free way.
+    this.notFormFilters = this.buildNotFormFilters();
 
     // If we just applied (a fresh "pending" entry exists), restore those filters so the
     // controls pre-tick on render — no network call. Otherwise pre-checking relies on the
@@ -236,6 +243,20 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     });
   }
 
+  // The search's excluded ("Not") stats as needle matchers, so the per-mod Not toggle pre-marks any
+  // mod the current search already excludes. Presence-based, so no min/max — same needle expansion
+  // as buildFormFilters (strip the (Local)/(Global) suffix, `#` → decimal-aware number).
+  private buildNotFormFilters(): FormFilter[] {
+    return this.searchPanel.getNotStatFilters().map((filter) => {
+      const template = filter.text.replace(/\s*\((?:Local|Global)\)\s*$/i, '');
+      return {
+        namespace: filter.namespace,
+        needle: new RegExp(escapeRegex(template).replace(/#/g, '[\\+\\-]?\\d+(?:\\.\\d+)?'), 'i'),
+        value: {},
+      };
+    });
+  }
+
   // Pre-tick + pre-fill a control from the search form's active filters (network-free):
   // match by namespace + stat template text — the same signal that highlights the mod.
   // So a plain top-bar Search reflects which mods it filters on, with no API call and
@@ -260,6 +281,23 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     }
     control.enabledInput.checked = true;
     control.wrapper.classList.add('bt-is-enabled');
+  }
+
+  // Pre-mark the Not toggle from the search form's `not` group (network-free): match by namespace +
+  // stat template, the same signal the include pre-tick uses. So a search that already excludes this
+  // mod shows the toggle active on render, with no API call.
+  private backfillNotFromForm(control: InjectedControl, statText: string) {
+    if (control.notButton.classList.contains('bt-is-not')) return;
+
+    const controlNamespace = control.statId.split('.')[0];
+    const match = this.notFormFilters.find(
+      (filter) =>
+        (filter.namespace === null || normalizeNamespace(filter.namespace) === controlNamespace) &&
+        filter.needle.test(statText)
+    );
+    if (!match) return;
+
+    this.setNot(control, true);
   }
 
   // Pre-tick + pre-fill a single control from this.activeFilters (the current
@@ -325,15 +363,24 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
         minInput: control.minInput,
         maxInput: control.maxInput,
         enabledInput: control.enabledInput,
+        notButton: control.notButton,
         wrapper: control.wrapper,
       };
       controls.push(injected);
+      // The Not toggle excludes this mod from the search the instant it's clicked (separate from
+      // Apply) — same in-place, page-bridge re-run as the Corrupted quick-filter.
+      control.notButton.addEventListener('click', () => {
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises
+        this.handleNotToggle(injected);
+      });
       // If the active filters are already known (restored from our own Apply), tick
       // this control immediately — no need to wait for the user to interact.
       if (this.activeFiltersFetched) this.backfillControl(injected);
       // And tick anything the search form already filters on (network-free) — this is
       // what makes a plain top-bar Search pre-check its mods without an Apply.
       this.backfillFromForm(injected, statText);
+      // Pre-mark the Not toggle if the search already excludes this mod (network-free).
+      this.backfillNotFromForm(injected, statText);
       lastControlledMod = modElement;
       if (!firstWrapper && scalable) firstWrapper = control.wrapper; // size the button to a full control
     });
@@ -393,7 +440,13 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     scalable: boolean,
     minValue: string,
     maxValue: string
-  ): {wrapper: HTMLElement; minInput?: HTMLInputElement; maxInput?: HTMLInputElement; enabledInput: HTMLInputElement} {
+  ): {
+    wrapper: HTMLElement;
+    minInput?: HTMLInputElement;
+    maxInput?: HTMLInputElement;
+    enabledInput: HTMLInputElement;
+    notButton: HTMLButtonElement;
+  } {
     const wrapper = window.document.createElement('span');
     wrapper.classList.add('bt-apply-stat-filter');
 
@@ -408,6 +461,15 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
       wrapper.appendChild(max.field);
     }
 
+    // "Ø" exclude toggle: sits just right of the enable checkbox (appended after it below) and, on
+    // click, adds this mod to the search's Not group instantly (wired in enhance()). Red while active.
+    const notButton = window.document.createElement('button');
+    notButton.type = 'button';
+    notButton.classList.add('bt-apply-stat-filter-not');
+    // data-tooltip (not `title`) so it renders the same themed hover tooltip as the copy buttons.
+    notButton.dataset.tooltip = this.intl.t('item-results.apply-stat-filter.not');
+    notButton.appendChild(this.buildNotIcon());
+
     // Opt-in toggle: only enabled mods are applied, so Apply doesn't filter every mod.
     // The wrapper carries `bt-is-enabled` so the fields can dim while disabled.
     const enabledInput = window.document.createElement('input');
@@ -416,11 +478,43 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     enabledInput.title = this.intl.t('item-results.apply-stat-filter.enable');
     enabledInput.addEventListener('change', () => {
       wrapper.classList.toggle('bt-is-enabled', enabledInput.checked);
+      // Include and Not are mutually exclusive — ticking include clears the Not marking (the actual
+      // not-group entry is dropped when Apply runs; see page-bridge applyStats).
+      if (enabledInput.checked) {
+        notButton.classList.remove('bt-is-not');
+        wrapper.classList.remove('bt-is-not');
+      }
     });
 
     wrapper.appendChild(enabledInput);
+    wrapper.appendChild(notButton);
 
-    return {wrapper, minInput, maxInput, enabledInput};
+    return {wrapper, minInput, maxInput, enabledInput, notButton};
+  }
+
+  // A small "no entry" glyph (circle + diagonal) for the exclude toggle, drawn with currentColor so
+  // it inherits the button's muted → red state.
+  private buildNotIcon(): SVGSVGElement {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = window.document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    const circle = window.document.createElementNS(ns, 'circle');
+    circle.setAttribute('cx', '12');
+    circle.setAttribute('cy', '12');
+    circle.setAttribute('r', '9');
+    circle.setAttribute('fill', 'none');
+    circle.setAttribute('stroke', 'currentColor');
+    circle.setAttribute('stroke-width', '2.4');
+    const line = window.document.createElementNS(ns, 'line');
+    line.setAttribute('x1', '5.6');
+    line.setAttribute('y1', '5.6');
+    line.setAttribute('x2', '18.4');
+    line.setAttribute('y2', '18.4');
+    line.setAttribute('stroke', 'currentColor');
+    line.setAttribute('stroke-width', '2.4');
+    svg.appendChild(circle);
+    svg.appendChild(line);
+    return svg;
   }
 
   private renderField(bound: 'min' | 'max', value: string): {field: HTMLElement; input: HTMLInputElement} {
@@ -530,6 +624,55 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
       }, 600);
       window.addEventListener('message', onMessage);
       window.postMessage({__btBridge: 'apply-stats', requestId, filters, removeIds}, '*');
+    });
+  }
+
+  // Toggle this mod's exclusion: flip the Not state optimistically, then ask the page-bridge to
+  // add/remove it from the search's `not` group and re-run in place. Revert + warn if the bridge
+  // isn't available (same instant, no-Apply model as the Corrupted quick-filter).
+  private async handleNotToggle(control: InjectedControl) {
+    const active = !control.notButton.classList.contains('bt-is-not');
+    this.setNot(control, active);
+
+    const ok = await this.applyNot(control.statId, active);
+    if (!ok) {
+      this.setNot(control, !active);
+      this.flashMessages.alert(this.intl.t('item-results.apply-stat-filter.not-error'));
+    }
+  }
+
+  // Reflect the Not state on a control. Turning it on also clears the include filter on the same mod
+  // (unchecks + empties min/max) — a mod can't be both required and excluded.
+  private setNot(control: InjectedControl, active: boolean) {
+    control.notButton.classList.toggle('bt-is-not', active);
+    control.wrapper.classList.toggle('bt-is-not', active);
+    if (!active) return;
+
+    control.enabledInput.checked = false;
+    control.wrapper.classList.remove('bt-is-enabled');
+    if (control.minInput) control.minInput.value = '';
+    if (control.maxInput) control.maxInput.value = '';
+  }
+
+  // Ask the page-bridge to add (active) / remove (!active) this stat in the search's `not` group and
+  // click the native Search — an in-place re-run, no reload. Resolves false when the bridge is
+  // missing or fails, so the caller can revert the optimistic toggle.
+  private applyNot(statId: string, active: boolean): Promise<boolean> {
+    return new Promise((resolve) => {
+      const requestId = `bt-not-${++this.bridgeSeq}`;
+      const onMessage = (event: MessageEvent) => {
+        const data = event.data as {__btBridge?: string; requestId?: string; ok?: boolean} | null;
+        if (event.source !== window || !data || data.__btBridge !== 'not-done' || data.requestId !== requestId) return;
+        window.clearTimeout(timer);
+        window.removeEventListener('message', onMessage);
+        resolve(Boolean(data.ok));
+      };
+      const timer = window.setTimeout(() => {
+        window.removeEventListener('message', onMessage);
+        resolve(false);
+      }, 600);
+      window.addEventListener('message', onMessage);
+      window.postMessage({__btBridge: 'toggle-not', requestId, statId, active}, '*');
     });
   }
 

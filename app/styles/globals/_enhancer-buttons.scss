@@ -49,7 +49,7 @@
 }
 
 // Compact copy buttons: a short label (PoB / CoE) + small icon; the full action name is
-// revealed in a themed tooltip on hover.
+// revealed in a themed tooltip on hover (shared block below).
 .btn.bt-copy-btn {
   position: relative;
   display: inline-flex;
@@ -64,6 +64,13 @@
     width: 12px;
     height: 12px;
   }
+}
+
+// Themed hover tooltip, shared by every small control that carries a `data-tooltip`:
+// the copy buttons (PoB / CoE) and the per-mod Ø exclude button.
+.btn.bt-copy-btn,
+.bt-apply-stat-filter-not {
+  position: relative;
 
   &:hover {
     z-index: 10; // lift the tooltip above neighbouring controls

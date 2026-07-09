@@ -6,6 +6,8 @@
 //                       Search button — an in-place search (one request, no full-page reload).
 //   - 'set-corrupted' : set a corruption misc-filter (key = "corrupted" / "twice_corrupted"; Yes/No,
 //                       or remove for Any) and click Search — same in-place mechanism as apply-stats.
+//   - 'toggle-not'    : add/remove a stat in the search's `not` group (exclude a mod), removing it
+//                       from the `and` group when adding, and click Search — same in-place mechanism.
 // Driving the native search this way avoids POSTing our own search AND navigating to it, which
 // made the trade site re-run the search on load = two search requests per Apply (the extra one
 // could be rate-limited, blanking the results). If anything is missing it reports failure so the
@@ -66,6 +68,69 @@
       }
     });
 
+    // A stat can't be both required (and) and excluded (not). If Apply enables a stat that a Not
+    // button had excluded, drop it from every `not` group so the search isn't self-contradictory.
+    var enabledIds = (filters || []).map(function (filter) {
+      return filter.id;
+    });
+    if (enabledIds.length) {
+      stats.forEach(function (group) {
+        if (group.type === 'not') {
+          group.filters = group.filters.filter(function (f) {
+            return enabledIds.indexOf(f.id) === -1;
+          });
+        }
+      });
+    }
+
+    persistent.stats = stats;
+
+    var searchButton = document.querySelector('#trade .search-btn');
+    if (!searchButton) throw new Error('search button not found');
+    searchButton.click();
+  }
+
+  // Add (active) or remove (!active) a stat in the search's `not` group — the trade-site mechanic
+  // for "exclude items that have this mod". Same store-clone-reassign-and-click-Search trick as
+  // applyStats. When adding, the stat is also dropped from the `and` group (a stat can't be both
+  // required and excluded); an emptied `not` group is removed so the query stays tidy.
+  function toggleNot(statId, active) {
+    var persistent = getStore().state.persistent;
+    var stats = JSON.parse(JSON.stringify(persistent.stats || []));
+
+    var notGroup = null;
+    var andGroup = null;
+    for (var i = 0; i < stats.length; i++) {
+      if (stats[i].type === 'not' && !notGroup) notGroup = stats[i];
+      if (stats[i].type === 'and' && !andGroup) andGroup = stats[i];
+    }
+
+    if (active) {
+      if (!notGroup) {
+        notGroup = {type: 'not', filters: []};
+        stats.push(notGroup);
+      }
+      var present = notGroup.filters.some(function (f) {
+        return f.id === statId;
+      });
+      if (!present) notGroup.filters.push({id: statId, value: {}, disabled: false});
+      // Can't require AND exclude the same stat — drop it from the and group when excluding.
+      if (andGroup) {
+        andGroup.filters = andGroup.filters.filter(function (f) {
+          return f.id !== statId;
+        });
+      }
+    } else if (notGroup) {
+      notGroup.filters = notGroup.filters.filter(function (f) {
+        return f.id !== statId;
+      });
+      if (notGroup.filters.length === 0) {
+        stats = stats.filter(function (group) {
+          return group !== notGroup;
+        });
+      }
+    }
+
     persistent.stats = stats;
 
     var searchButton = document.querySelector('#trade .search-btn');
@@ -123,6 +188,15 @@
         corruptedOk = false;
       }
       window.postMessage({__btBridge: 'corrupted-done', requestId: data.requestId, ok: corruptedOk}, '*');
+    } else if (data.__btBridge === 'toggle-not') {
+      var notOk = false;
+      try {
+        toggleNot(data.statId, data.active);
+        notOk = true;
+      } catch (error) {
+        notOk = false;
+      }
+      window.postMessage({__btBridge: 'not-done', requestId: data.requestId, ok: notOk}, '*');
     }
   });
 })();

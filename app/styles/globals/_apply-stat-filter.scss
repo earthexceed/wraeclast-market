@@ -24,6 +24,13 @@
   height: 20px;
 }
 
+// While hovered, lift the whole control above the eye toggle (z-index 3): on the FIRST mod row the
+// eye sits exactly where the Ø button's tooltip pops (top:-26px), and the wrapper's own stacking
+// context (z-index 2) would otherwise render the tooltip underneath it.
+.bt-apply-stat-filter:hover {
+  z-index: 11;
+}
+
 // Mod rows that carry a control get a hair of vertical padding so the absolutely-
 // positioned, vertically-centred 20px control never spills into the neighbouring row,
 // while staying nearly as tight as the native ~18px row.
@@ -158,6 +165,48 @@
     // Centre the rotated check; nudge up slightly so it reads optically centred.
     transform: translate(-50%, -58%) rotate(45deg);
   }
+}
+
+// "Ø" exclude toggle, sized to match the min/max fields + checkbox. Muted by default; red on hover
+// and while active (this mod is being excluded from the search).
+.bt-apply-stat-filter-not {
+  align-self: center;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  cursor: pointer;
+  color: #9a8f6f;
+  background-color: rgba(0, 0, 0, 0.45);
+  border: 1px solid #6b6147;
+  border-radius: 3px;
+  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+
+  svg {
+    display: block;
+    width: 12px;
+    height: 12px;
+  }
+
+  &:hover {
+    color: #ff7a6e;
+    border-color: #e5736b;
+  }
+}
+
+// Active: this mod is excluded (in the search's Not group).
+.bt-apply-stat-filter-not.bt-is-not {
+  color: #ff5b52;
+  border-color: #e5514a;
+  background-color: rgba(180, 40, 34, 0.3);
+}
+
+// A faint red outline on the whole control while it's excluding, so the state reads at a glance.
+.bt-apply-stat-filter.bt-is-not {
+  box-shadow: inset 0 0 0 1px rgba(200, 60, 52, 0.55);
 }
 
 .bt-apply-stat-filter-button {
