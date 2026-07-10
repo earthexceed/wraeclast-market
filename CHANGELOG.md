@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Filter controls on "Allocates …" mods** — a Megalomaniac's (and other enchant-mod items')
   "Allocates X" lines now get the checkbox + **Ø** controls too, so you can require or exclude
   specific notables straight from the results.
+- **Roll quality % + filter controls on "Mutated" mods** — the red mods a Vaal Cultivation Orb
+  writes onto a corrupted Vaal unique now show their roll % pill and get the full min/max +
+  checkbox + **Ø** controls (they filter like ordinary explicit stats).
 
 ### Fixed
 

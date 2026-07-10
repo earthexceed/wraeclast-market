@@ -24,11 +24,14 @@ import {escapeRegex} from 'better-trading/utilities/escape-regex';
 // EXACT filter id (`stat.enchant.stat_2954116742|<passive>` — the passive option is
 // baked into the id after the `|`; value stays `{}`), verified to work in both the
 // `and` and `not` groups. These render as presence-only controls (single "[1]" label,
-// no range). We still exclude implicit / rune / veiled mods: runes are swappable (not
-// the item's own rolls), implicits are base-determined, and veiled mods are
-// unrevealed (no known stat yet).
+// no range). "Mutated" mods (a corrupted Vaal unique's mods overwritten by a Vaal
+// Cultivation Orb, rendered red by the site) are included too: their data-field is a
+// plain `stat.explicit.stat_N` and min/max filtering matches them (verified live on
+// Atziri's Step "+# to Evasion Rating"). We still exclude implicit / rune / veiled
+// mods: runes are swappable (not the item's own rolls), implicits are
+// base-determined, and veiled mods are unrevealed (no known stat yet).
 const MODS_SELECTOR =
-  '.explicitMod,.pseudoMod,.item-mod--explicit,.item-mod--pseudo,.item-mod--fractured,.item-mod--desecrated,.item-mod--crafted,.item-mod--enchant';
+  '.explicitMod,.pseudoMod,.item-mod--explicit,.item-mod--pseudo,.item-mod--fractured,.item-mod--desecrated,.item-mod--crafted,.item-mod--enchant,.item-mod--mutated';
 // trade2 tags each mod's value span with its exact stat id, e.g.
 // data-field="stat.explicit.stat_2482852589" — this is the real id (correct
 // local/global variant), far more reliable than matching on display text.

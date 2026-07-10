@@ -11,10 +11,12 @@ import {ItemResultsEnhancerService} from 'better-trading/types/item-results';
 // rolled value is the stat value span's text. Red (low) → green (high). A CORRUPTED mod can roll
 // past its normal tier max (> 100%); those over-rolls aren't clamped and get the rainbow treatment.
 
-// Rolled affixes that carry a numeric tier range. Pseudo (search-only) and rune (swappable) mods
+// Rolled affixes that carry a numeric tier range, including "Mutated" mods (a corrupted Vaal
+// unique's mods overwritten by a Vaal Cultivation Orb — rendered red by the trade site, with a
+// normal "[50—150]" range in the tier label). Pseudo (search-only) and rune (swappable) mods
 // are excluded; fixed-value affixes (no min—max range) are filtered out by the range parsing.
 const MOD_SELECTOR =
-  '.item-mod--explicit, .item-mod--implicit, .item-mod--fractured, .item-mod--desecrated, .item-mod--crafted';
+  '.item-mod--explicit, .item-mod--implicit, .item-mod--fractured, .item-mod--desecrated, .item-mod--crafted, .item-mod--mutated';
 const BADGE_CLASS = 'bt-rq';
 
 // Numbers in the value text / range bounds (supports decimals + a leading sign).
