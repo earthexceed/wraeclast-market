@@ -3,6 +3,17 @@
 All notable changes to **Wraeclast Market** are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.6.0] — "Allocates …" & Mutated mod filtering
+
+### Added
+
+- **Filter controls on "Allocates …" mods** — a Megalomaniac's (and other enchant-mod items')
+  "Allocates X" lines now get the checkbox + **Ø** controls too, so you can require or exclude
+  specific notables straight from the results.
+- **Roll quality % + filter controls on "Mutated" mods** — the red mods a Vaal Cultivation Orb
+  writes onto a corrupted Vaal unique now show their roll % pill and get the full min/max +
+  checkbox + **Ø** controls (they filter like ordinary explicit stats).
+
 ## [2.5.0] — Per-mod "Not" exclude & fixes
 
 ### Added
@@ -12,12 +23,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   search re-runs in place (no Apply needed) — click again to un-exclude. Excluded mods glow red,
   survive the re-run, and a search that already has Not filters shows them pre-marked. Hovering the
   button shows the same themed tooltip as the copy buttons.
-- **Filter controls on "Allocates …" mods** — a Megalomaniac's (and other enchant-mod items')
-  "Allocates X" lines now get the checkbox + **Ø** controls too, so you can require or exclude
-  specific notables straight from the results.
-- **Roll quality % + filter controls on "Mutated" mods** — the red mods a Vaal Cultivation Orb
-  writes onto a corrupted Vaal unique now show their roll % pill and get the full min/max +
-  checkbox + **Ø** controls (they filter like ordinary explicit stats).
 
 ### Fixed
 

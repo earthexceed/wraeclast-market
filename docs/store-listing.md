@@ -17,13 +17,13 @@ Wraeclast Market enhances the official Path of Exile and Path of Exile 2 trade s
 
 FEATURES
 
-• Roll quality % — every rolled prefix/suffix shows how high it rolled within its tier range, as a colour-graded pill beside the item (red = low to green = high). A corrupted over-roll (a value past the normal tier max) shows up as an animated rainbow. It's read straight from the trade card, so it adds no extra requests.
+• Roll quality % — every rolled prefix/suffix shows how high it rolled within its tier range, as a colour-graded pill beside the item (red = low to green = high). A corrupted over-roll (a value past the normal tier max) shows up as an animated rainbow, and the red Mutated mods on Vaal-cultivated uniques get their roll % too. It's read straight from the trade card, so it adds no extra requests.
 
 • Corrupted quick-filter — corrupted items get a 3-state Any / Yes / No toggle right below the Corrupted line. Click one and the search's Corrupted (or Twice Corrupted) filter is set and your search re-runs in place — no digging into the Miscellaneous panel.
 
 • Apply stat filters from results — inline min/max boxes next to every mod. Tick the mods you care about, hit Apply, and your search re-runs in place (no page reload) — fast and light on the trade site's rate limit. Reads each mod's exact stat id, so local/global and fractured/desecrated/crafted variants are matched correctly, and mods with no number (e.g. "Cannot be Ignited") are filterable by presence. Untick a mod to drop its filter; a hide/show eye tucks the controls away when they cover a long mod.
 
-• Per-mod "Not" exclude — every mod row also gets a small Ø button: click it and that mod is instantly added to the search's Not group and the search re-runs in place (no Apply needed); click again to un-exclude. Excluded mods glow red and stay marked across re-runs.
+• Per-mod "Not" exclude — every mod row also gets a small Ø button: click it and that mod is instantly added to the search's Not group and the search re-runs in place (no Apply needed); click again to un-exclude. Excluded mods glow red and stay marked across re-runs. Works on "Allocates …" notables (e.g. Megalomaniac) and Mutated mods too — require or exclude specific passives right from the results.
 
 • Quality simulator (rings & amulets) — pick a quality category and a quality %, and the affected mods rescale live in green so you can see the item at any quality. On PoE 2 it uses the Breach-catalyst categories with presets sized to the real caps (amulet up to 40%, ring up to 60% via a Breach Ring + Essence of the Breach); on PoE 1 it uses the Catalyst groups (Attack, Life and Mana, Resistance, …) with the 20% cap.
 
