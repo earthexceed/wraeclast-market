@@ -157,7 +157,7 @@ describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter', () => {
     service.enhance(itemElement);
 
     const wrapper = itemElement.querySelector('.bt-apply-stat-filter') as HTMLElement;
-    expect(wrapper).to.be.an('HTMLElement'); // still filterable by presence
+    expect(wrapper).to.be.instanceOf(HTMLElement); // still filterable by presence
     expect(wrapper.querySelectorAll('input[data-bound]').length).to.equal(0); // no min/max
     expect(wrapper.querySelectorAll('.bt-apply-stat-filter-enabled').length).to.equal(1); // checkbox only
   });
@@ -175,7 +175,7 @@ describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter', () => {
     service.enhance(itemElement);
 
     const wrapper = itemElement.querySelector('.bt-apply-stat-filter') as HTMLElement;
-    expect(wrapper).to.be.an('HTMLElement');
+    expect(wrapper).to.be.instanceOf(HTMLElement);
     expect(wrapper.querySelectorAll('input[data-bound]').length).to.equal(0); // no min/max
     expect(wrapper.querySelectorAll('.bt-apply-stat-filter-enabled').length).to.equal(1);
   });
@@ -341,9 +341,9 @@ describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter', () => {
     const up = field.querySelector('.bt-apply-stat-filter-spinner-up') as HTMLButtonElement;
     const down = field.querySelector('.bt-apply-stat-filter-spinner-down') as HTMLButtonElement;
 
-    expect(min.value).to.equal('1');
+    expect(min.value).to.equal(''); // min starts empty — the user opts into a bound
     up.click();
-    expect(min.value).to.equal('2');
+    expect(min.value).to.equal('1'); // empty reads as 0, then +1
     down.click();
     down.click();
     down.click();
