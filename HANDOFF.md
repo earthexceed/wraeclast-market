@@ -6,13 +6,13 @@ PoE & PoE2 fork of **Better Trading** (Chrome MV3 extension enhancing pathofexil
 
 ## Current state (TL;DR)
 
-- On branch **`master`**, `master...origin/master [ahead 14]` — NOT pushed (push only when the user asks).
+- On branch **`master`**, `master...origin/master [ahead 15]` — NOT pushed (push only when the user asks).
 - **Unreleased on master (2026-09-18 session):**
   1. `feat(apply-stat-filter)`: **Enter in any stat-filter min/max box runs Apply** (goes through the button's own click → loading guard/spinner intact; `bindEnterToApply` + `enableIfValued` in `apply-stat-filter.ts`). The mod whose box has focus is **ticked first when it holds a value** (change event fired so `bt-is-enabled` + Not-exclusivity apply); an empty box just applies what's already ticked. Plus a **"disable the original Better Trading first" compatibility notice** on 5 surfaces: `extension/changelog.html` (amber `.notice` callout under the intro + a footer line), About panel (`page.about.whats-new.compat` → `.section-note`), `README.md`, `CHANGELOG.md` (blockquote + `[Unreleased]` section), `docs/store-listing.md` ("BEFORE YOU START" paragraph).
   2. `test(apply-stat-filter)`: repaired 3 stale tests (presence-mod wrappers asserted `an('HTMLElement')` — chai reports `HTMLSpanElement`, now `instanceOf`; the spinner test still expected min pre-filled, but min starts empty since 2.2.0). `ember test --filter ApplyStatFilter` → **19/19 pass**.
   3. `fix(copy-item)` (an earlier session's WIP, committed on the user's "commit everything"): the PoB copy hides **pseudo mods** and an **"Allocates …" notable's stat block** (`findPassiveDescriptions`: class-less `<br>`-bearing child of `.item-popup__content`) so PoB doesn't double-count them. `ember test --filter CopyItem` → **10/10** (its stale "no button without Apply" test was rewritten to assert the 2.5.0 bottom-left fallback bar). CHANGELOG `[Unreleased]` → Fixed.
 - Working tree is **clean** — all work is committed.
-- `dist/dev` is current with master (scaffold + ember build done after the edits). **User still needs to reload the unpacked extension + reopen the trade tab** to try Enter→Apply and see the About-panel note live.
+- `dist/dev` is current with master. **Live-tested by the user on the trade site 2026-09-18 — passed** (Enter→Apply with auto-tick, About-panel compat note, What's New callout, PoB copy fix).
 - **Store-ready build:** none produced this session — the latest zip is `C:\Project\BetterTradingPOE2\wraeclast-market-2.6.0.zip` (the 2.6.0 release). Re-zip after any change: prod build → scaffold prod → Compress-Archive `dist/staged/*` (see Build). **Gotcha: scaffolding `production` does NOT update `dist/dev` — run `scaffold-extension.js dev` too if testing static `extension/*` files (e.g. changelog.html, the shots) in the unpacked dev build.**
 - **Web Store listing text:** `docs/store-listing.md` (title / summary / description).
 - Verify via `npx tsc --noEmit` (only 2 known `@types` ChaiPlugin errors OK) + `ember build` + `ember test --filter` + live browser. (The old "tests can't run on Node 24" note was wrong — that's `ember exam`; `ember test` works.)
@@ -53,9 +53,8 @@ GGG migrated PoE1 `/trade` to PoE2's modern DOM, so most enhancers already worke
 
 ## Pending / next
 
-1. **Reload the unpacked extension + reopen a trade tab** to confirm live: Enter in a min/max box applies (and auto-ticks that mod when it has a value); the About panel shows the compat note under "What's new"; the What's New page shows the amber callout.
-2. **Live-check the copy-item fix**: Copy for PoB on a Megalomaniac / anointed amulet must no longer paste the notable's stat lines or "+N total …" pseudo rows (unit-tested only; not tried on the site this session).
-3. **Next release (2.7.0?):** bump `package.json` version; move the `[Unreleased]` CHANGELOG entries under the version; promote "Enter applies" to a NEW card on `extension/changelog.html` (today it's only a bullet in the "Apply searches in place" card) and bump the `v2.6.0` badge; prod build → scaffold prod → zip → upload with `docs/store-listing.md`.
-4. **Push to GitHub only when the user asks** (master is 14 ahead).
-5. Not live-verified (low risk — shared modern DOM): quality-projection on a PoE1 weapon/armour, and the PoE1 max-sockets warning on an armour-with-sockets page. Copy-for-CoE produces output on PoE1 but its CoE-PoE1 import wasn't tested.
-6. Open question (pre-existing): whether the trade site's *displayed* jewellery mod values already include existing quality (only matters when adjusting % on an item that already has quality; the no-quality case is exact).
+1. ~~Live-check Enter→Apply, the compat notice and the copy-item fix~~ — **done, the user tested the dev build live 2026-09-18 and reported it passing.**
+2. **Next release (2.7.0?):** bump `package.json` version; move the `[Unreleased]` CHANGELOG entries under the version; promote "Enter applies" to a NEW card on `extension/changelog.html` (today it's only a bullet in the "Apply searches in place" card) and bump the `v2.6.0` badge; prod build → scaffold prod → zip → upload with `docs/store-listing.md`.
+3. **Push to GitHub only when the user asks** (master is 15 ahead).
+4. Not live-verified (low risk — shared modern DOM): quality-projection on a PoE1 weapon/armour, and the PoE1 max-sockets warning on an armour-with-sockets page. Copy-for-CoE produces output on PoE1 but its CoE-PoE1 import wasn't tested.
+5. Open question (pre-existing): whether the trade site's *displayed* jewellery mod values already include existing quality (only matters when adjusting % on an item that already has quality; the no-quality case is exact).
