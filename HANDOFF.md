@@ -1,16 +1,20 @@
 # Wraeclast Market — Session Handoff
 
-Last updated: 2026-06-24
+Last updated: 2026-09-18
 
-PoE & PoE2 fork of **Better Trading** (Chrome MV3 extension enhancing pathofexile.com **trade** + **trade2**). Code in `better-trading-poe2/`. Rebranded **Wraeclast Market**. Now at **v2.3.0** — the headline of 2.3.0 is the **Mageblood Legacy effects** enhancer (hover tooltip beside the mod, duplicate-multiplier maths verified vs Path of Building). 2.2.0 carried CoE export + in-place Apply + PoE1 support + the off-hand copy-button fix.
+PoE & PoE2 fork of **Better Trading** (Chrome MV3 extension enhancing pathofexile.com **trade** + **trade2**). Code in `better-trading-poe2/`. Rebranded **Wraeclast Market**. Released **v2.6.0** (2.4.0→2.6.0 added roll-quality %, the Corrupted quick-filter, per-mod **Ø Not** exclude, and "Allocates …" / Mutated mod filtering — see `CHANGELOG.md`). 2.3.0 was the **Mageblood Legacy effects** tooltip; 2.2.0 carried CoE export + in-place Apply + PoE1 support.
 
 ## Current state (TL;DR)
 
-- On branch **`master`**, working tree clean. Pushed to `origin/master` (the user explicitly asked at the 2.3.0 release). Going forward, **push only when the user asks**.
-- **Store-ready build:** `C:\Project\BetterTradingPOE2\wraeclast-market-2.3.0.zip` (manifest 2.3.0, verified, ~4.6 MB now it carries screenshots). CHANGELOG / changelog.html / store-listing / README all updated for 2.3.0. Re-zip after any change: prod build → scaffold prod → Compress-Archive `dist/staged/*` (see Build). **Gotcha: scaffolding `production` does NOT update `dist/dev` — run `scaffold-extension.js dev` too if testing static `extension/*` files (e.g. changelog.html, the shots) in the unpacked dev build.**
-- **Post-2.3.0-release tweaks (committed + pushed, after the release commit):** (1) README dropped the "Why not Firefox?" section; (2) the **About panel** no longer renders the inline markdown changelog — it has a **"What's New" button** that opens `changelog.html` via a background `open-changelog` message (the old `changelogs/*.md` + `MarkdownChangelog` component are now unused but left in place); (3) `extension/changelog.html` now embeds **4 feature screenshots** — `shot-mageblood.png`, `shot-quality-projection.png`, `shot-apply-filter.webp`, `shot-copy-pob-coe.webp` (+ the older `shot-quality-simulator.png`), styled with the `.shot` class.
+- On branch **`master`**, `master...origin/master [ahead 12]` — NOT pushed (push only when the user asks).
+- **Unreleased on master (2026-09-18 session), two commits:**
+  1. `feat(apply-stat-filter)`: **Enter in any stat-filter min/max box runs Apply** (goes through the button's own click → loading guard/spinner intact; `bindEnterToApply` + `enableIfValued` in `apply-stat-filter.ts`). The mod whose box has focus is **ticked first when it holds a value** (change event fired so `bt-is-enabled` + Not-exclusivity apply); an empty box just applies what's already ticked. Plus a **"disable the original Better Trading first" compatibility notice** on 5 surfaces: `extension/changelog.html` (amber `.notice` callout under the intro + a footer line), About panel (`page.about.whats-new.compat` → `.section-note`), `README.md`, `CHANGELOG.md` (blockquote + `[Unreleased]` section), `docs/store-listing.md` ("BEFORE YOU START" paragraph).
+  2. `test(apply-stat-filter)`: repaired 3 stale tests (presence-mod wrappers asserted `an('HTMLElement')` — chai reports `HTMLSpanElement`, now `instanceOf`; the spinner test still expected min pre-filled, but min starts empty since 2.2.0). `ember test --filter ApplyStatFilter` → **19/19 pass**.
+- **Working tree carries UNCOMMITTED WIP from an earlier session** (not reviewed this session): `app/services/item-results/enhancers/copy-item.ts` + its test — hides **pseudo mods** and an **"Allocates …" notable's stat block** (`findPassiveDescriptions`: class-less `<br>`-bearing child of `.item-popup__content`) during the PoB copy so PoB doesn't double-count them. Run `--filter CopyItem` (one known stale test, see memory) and commit or drop.
+- `dist/dev` is current with master (scaffold + ember build done after the edits). **User still needs to reload the unpacked extension + reopen the trade tab** to try Enter→Apply and see the About-panel note live.
+- **Store-ready build:** none produced this session — the latest zip is `C:\Project\BetterTradingPOE2\wraeclast-market-2.6.0.zip` (the 2.6.0 release). Re-zip after any change: prod build → scaffold prod → Compress-Archive `dist/staged/*` (see Build). **Gotcha: scaffolding `production` does NOT update `dist/dev` — run `scaffold-extension.js dev` too if testing static `extension/*` files (e.g. changelog.html, the shots) in the unpacked dev build.**
 - **Web Store listing text:** `docs/store-listing.md` (title / summary / description).
-- Tests can't run on Node 24 (`ember exam`); verify via `tsc --noEmit` (only 2 known `@types` ChaiPlugin errors OK) + `ember build` + live browser.
+- Verify via `npx tsc --noEmit` (only 2 known `@types` ChaiPlugin errors OK) + `ember build` + `ember test --filter` + live browser. (The old "tests can't run on Node 24" note was wrong — that's `ember exam`; `ember test` works.)
 
 ## PoE1 support (2026-06-23 session — committed, awaiting reload-test)
 
@@ -39,13 +43,18 @@ GGG migrated PoE1 `/trade` to PoE2's modern DOM, so most enhancers already worke
 
 - **Dev:** `node ./scripts/scaffold-extension.js dev && NODE_OPTIONS=--openssl-legacy-provider npx ember build --environment development --output-path ./dist/dev/ember-build` — load unpacked from `dist/dev` (manifest at `dist/dev/manifest.json`).
 - **Prod (store):** `NODE_OPTIONS=--openssl-legacy-provider TARGET_BROWSER=chrome npx ember build --environment production --output-path ./dist/staged` THEN `node ./scripts/scaffold-extension.js production` (ember first — it cleans the dir — then scaffold copies extension/* + writes the manifest). Zip: `powershell.exe -NoProfile -Command "Compress-Archive -Path '<repo>\dist\staged\*' -DestinationPath '<parent>\wraeclast-market-<ver>.zip' -Force"`.
+- **Tests (work on Node 24):** `NODE_OPTIONS=--openssl-legacy-provider npx ember test --filter "<Describe name>" > test.log 2>&1` (~3 min, builds + headless Chrome). **Pipe to a file and read the TAP `# fail N` + `not ok` lines** — a trailing `| tail` cuts off the failure details; the exit code has been unreliable.
+- **Lint:** `npx eslint <file>`. Rules that bite: `max-nested-callbacks` 2, `complexity` 5, `promise-function-async` + `require-await` (a promise-returning stub needs `async` AND `// eslint-disable-next-line @typescript-eslint/require-await`), `no-magic-numbers`. `apply-stat-filter.ts` has **19 pre-existing** errors — compare counts against `git show HEAD:<file>` rather than expecting zero.
 - **To test a new build: reload the unpacked extension at chrome://extensions THEN close+reopen (refresh) the trade tab** (a stale content script otherwise lingers; the page-bridge also needs the refresh to inject into the main world). See [[project_build-run-load]].
+- The built-in browser pane renders `file:///…/dist/dev/changelog.html` as a blank snapshot — use `get_page_text` to check content, not screenshots.
+- Bash-tool gotcha: a long `<<'EOF'` heredoc whose body has apostrophes failed to parse ("unexpected EOF while looking for matching `'`") — write big files via the Write tool into the scratchpad and copy them with a short node script instead.
 - ImageMagick 7 (`magick`) is available for icon/logo work; AI "transparent" PNGs often have a baked white bg (no alpha) — flood-fill from the corner (`-fuzz 15% -fill none -floodfill +0+0 "#fdfdfd"`).
 
 ## Pending / next
 
-1. **Upload `wraeclast-market-2.3.0.zip`** to the Web Store + paste `docs/store-listing.md` (user does this).
-2. **Reload the unpacked extension + refresh a trade tab** to confirm the Mageblood tooltip live (hover a Legacy → tooltip beside it; green dup highlights; summary line).
-3. **Push to GitHub only when the user asks** (2.3.0 was pushed on request).
-4. Not live-verified this session (low risk — shared modern DOM): quality-projection on a PoE1 weapon/armour, and the PoE1 max-sockets warning on an armour-with-sockets page. Copy-for-CoE produces output on PoE1 but its CoE-PoE1 import wasn't tested.
-5. Open question (pre-existing): whether the trade site's *displayed* jewellery mod values already include existing quality (only matters when adjusting % on an item that already has quality; the no-quality case is exact).
+1. **Reload the unpacked extension + reopen a trade tab** to confirm live: Enter in a min/max box applies (and auto-ticks that mod when it has a value); the About panel shows the compat note under "What's new"; the What's New page shows the amber callout.
+2. **Decide the copy-item WIP** (pseudo mods + "Allocates …" stat block hidden from the PoB copy): run `--filter CopyItem`, review, commit or discard. It is NOT part of the two commits above.
+3. **Next release (2.7.0?):** bump `package.json` version; move the `[Unreleased]` CHANGELOG entries under the version; promote "Enter applies" to a NEW card on `extension/changelog.html` (today it's only a bullet in the "Apply searches in place" card) and bump the `v2.6.0` badge; prod build → scaffold prod → zip → upload with `docs/store-listing.md`.
+4. **Push to GitHub only when the user asks** (master is 12 ahead).
+5. Not live-verified (low risk — shared modern DOM): quality-projection on a PoE1 weapon/armour, and the PoE1 max-sockets warning on an armour-with-sockets page. Copy-for-CoE produces output on PoE1 but its CoE-PoE1 import wasn't tested.
+6. Open question (pre-existing): whether the trade site's *displayed* jewellery mod values already include existing quality (only matters when adjusting % on an item that already has quality; the no-quality case is exact).
