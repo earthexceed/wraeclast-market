@@ -5,7 +5,7 @@ import {setupTest} from 'ember-mocha';
 import {default as window} from 'ember-window-mock';
 
 // Types
-import {isPobImportable} from 'better-trading/services/item-results/enhancers/copy-item';
+import {isPobImportable, findPassiveDescriptions} from 'better-trading/services/item-results/enhancers/copy-item';
 import CopyItem from 'better-trading/services/item-results/enhancers/copy-item';
 
 // Builds a realistic PoE2 trade icon URL: the art path is base64-encoded JSON inside
@@ -60,6 +60,61 @@ describe('Unit | Services | ItemResults | Enhancers | CopyItem', () => {
     });
   });
 
+  // The blocks these find are stripped from the Copy-for-PoB paste: they aren't item text, and
+  // PoB would import them as extra mods (see findPassiveDescriptions).
+  describe('findPassiveDescriptions', () => {
+    const popupWith = (contentHtml: string): HTMLElement => {
+      const popup = window.document.createElement('div');
+      popup.className = 'item-popup';
+      popup.innerHTML = `<div class="item-popup__content">${contentHtml}</div>`;
+      return popup;
+    };
+
+    // As the trade site renders an "Allocates Paragon" amulet: a class-less div holding the
+    // notable's name, a blank line and the stats it grants.
+    const PASSIVE_BLOCK =
+      '<div><span style="color: var(--colour-augmented);">Paragon</span><br><br>+5% to Quality of all Skills<br>+5 to all Attributes</div>';
+    // The red corruption line and the seller's price note are class-less too, but single-line.
+    const CORRUPTED_LINE = '<div><span class="lc" style="color: var(--colour-unmet);">Corrupted</span></div>';
+    const PRICE_NOTE = '<div>~price 650 divine</div>';
+
+    it('finds the "Allocates …" notable stat block', () => {
+      const popup = popupWith(PASSIVE_BLOCK);
+
+      const found = findPassiveDescriptions(popup);
+
+      expect(found.length).to.equal(1);
+      expect(found[0].textContent).to.contain('+5 to all Attributes');
+    });
+
+    it('leaves the corruption line, the price note and the mod rows alone', () => {
+      const popup = popupWith(`
+        <div class="item-property item-popup__property">Amulet</div>
+        <div class="item-mod item-mod--explicit">+84 to maximum Mana</div>
+        <div class="item-mod item-mod--pseudo">+84 total maximum Mana</div>
+        ${CORRUPTED_LINE}
+        ${PRICE_NOTE}
+      `);
+
+      expect(findPassiveDescriptions(popup)).to.deep.equal([]);
+    });
+
+    it('picks out only the passive block when both it and the corruption line are present', () => {
+      const popup = popupWith(`${PASSIVE_BLOCK}${CORRUPTED_LINE}${PRICE_NOTE}`);
+
+      const found = findPassiveDescriptions(popup);
+
+      expect(found.length).to.equal(1);
+      expect(found[0].textContent).to.contain('Paragon');
+    });
+
+    it('returns nothing when the popup has no content container', () => {
+      const popup = window.document.createElement('div');
+
+      expect(findPassiveDescriptions(popup)).to.deep.equal([]);
+    });
+  });
+
   describe('enhance', () => {
     setupTest();
 
@@ -110,13 +165,18 @@ describe('Unit | Services | ItemResults | Enhancers | CopyItem', () => {
       expect(container.querySelectorAll('.bt-copy-item-button').length).to.equal(0);
     });
 
-    it('does not inject a button when there is no Apply button to anchor below', () => {
+    it('still injects one Copy button, on the bottom-left fallback bar, when there is no Apply button', () => {
       const row = buildRow('2DItems/Armours/BodyArmours/Int/BodyInt1', {withApply: false});
       container.appendChild(row);
 
       service.enhance(row);
 
-      expect(container.querySelectorAll('.bt-copy-item-button').length).to.equal(0);
+      // Since 2.5.0 getCopyBar falls back to the card's bottom-left instead of anchoring to Apply, so
+      // importable items with no filterable stats (e.g. an "Allocates …"-only jewel) still get PoB/CoE.
+      expect(container.querySelectorAll('.bt-copy-item-button').length).to.equal(1);
+      const bar = container.querySelector('.bt-copy-buttons') as HTMLElement;
+      expect(bar.classList.contains('bt-copy-buttons--fallback')).to.equal(true);
+      expect(bar.parentElement).to.equal(row.querySelector('.item-popup__content'));
     });
   });
 });

@@ -29,6 +29,30 @@ const INJECTED_SELECTOR =
 // taken — verified network-free that this leaves every real mod value untouched.
 const TIER_LABEL_SELECTOR = '.item-mod .lc.l';
 
+// Pseudo mods ("+84 total maximum Mana") are search-only aggregates the trade site prints when the
+// query carries a pseudo filter — they restate stats the item's real mods already grant. PoB parses
+// them as ordinary mods, so leaving them in doubles the stat on the imported item.
+const PSEUDO_MOD_SELECTOR = '.item-mod--pseudo, .pseudoMod';
+
+// The stat block the trade site prints for an "Allocates <Notable>" mod (an amulet anointment, a
+// Megalomaniac, …): the notable's name in its own colour, a blank line, then the stats that node
+// grants — e.g. "Paragon / +5% to Quality of all Skills / +5 to all Attributes". PoB applies those
+// from the "Allocates …" line itself, so copying them double-counts every one of them.
+//
+// The site gives the block no class, so it's matched by shape instead: a class-less direct child of
+// `.item-popup__content` whose lines are `<br>`-separated. The other class-less children — the red
+// "Corrupted"/"Twice Corrupted" line and the "~price …" note, both of which belong in the paste —
+// are single-line and carry no `<br>`, so they survive. (Same class-less-child scan as
+// `utilities/corruption.ts`; a `:has(br)` selector would express it in CSS but needs Chrome 105+.)
+export const findPassiveDescriptions = (itemPopup: HTMLElement): HTMLElement[] => {
+  const content = itemPopup.querySelector('.item-popup__content');
+  if (!content) return [];
+
+  return Array.from(content.children).filter(
+    (child) => !child.getAttribute('class') && child.querySelector('br') !== null
+  ) as HTMLElement[];
+};
+
 // PoB-importable art categories: the path segment right after "2DItems/" in the
 // decoded icon path (e.g. "2DItems/Weapons/...", "2DItems/Jewels/..."). Excludes
 // Currency / Maps / Gems / DivinationCards etc. NOTE: PoE2 nests off-hand gear
@@ -133,13 +157,20 @@ export default class CopyItem extends Service implements ItemResultsEnhancerServ
 
   // Replicates a manual "select the item from its name to the bottom + copy": selects
   // the rendered item popup and copies the browser's serialization (which PoB parses),
-  // then restores the user's previous selection. Network-free. Our injected controls
-  // are hidden during the copy so they don't pollute the text.
+  // then restores the user's previous selection. Network-free. Hidden during the copy: our
+  // injected controls, the tier labels, and the two site-rendered blocks that aren't item text
+  // (pseudo totals and an "Allocates …" notable's stat block), which PoB would otherwise import
+  // as extra mods.
   private copyItemText(itemPopup: HTMLElement): boolean {
     const selection = window.getSelection();
     if (!selection) return false;
 
-    const hidden = Array.from(itemPopup.querySelectorAll<HTMLElement>(`${INJECTED_SELECTOR}, ${TIER_LABEL_SELECTOR}`));
+    const hidden = [
+      ...Array.from(
+        itemPopup.querySelectorAll<HTMLElement>(`${INJECTED_SELECTOR}, ${TIER_LABEL_SELECTOR}, ${PSEUDO_MOD_SELECTOR}`)
+      ),
+      ...findPassiveDescriptions(itemPopup),
+    ];
     hidden.forEach((element) => (element.style.display = 'none'));
 
     const savedRanges: Range[] = [];

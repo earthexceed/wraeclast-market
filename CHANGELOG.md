@@ -22,6 +22,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   disable the original Better Trading (or any other fork) before using Wraeclast Market, since both
   inject the same controls and overlap.
 
+### Fixed
+
+- **Copy for PoB skips search-only blocks** — pseudo totals ("+84 total maximum Mana", printed only
+  when the search carries a pseudo filter) and the stat block the site prints under an "Allocates …"
+  notable (its name + the stats it grants) are hidden during the copy. PoB applies both from the real
+  mods already, so pasting them doubled every one of those stats.
+
 ## [2.6.0] — "Allocates …" & Mutated mod filtering
 
 ### Added
