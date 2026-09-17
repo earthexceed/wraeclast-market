@@ -576,8 +576,35 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
         button.classList.remove('bt-is-loading');
       });
     });
+    this.bindEnterToApply(controls, button);
 
     return button;
+  }
+
+  // Enter in any min/max box applies right away, mirroring the trade site's own filter rows where
+  // Enter runs the search. The mod whose box has focus is ticked first when it holds a value — the
+  // user just typed a bound there, so Enter means "filter by it"; an empty box just applies whatever
+  // is already ticked. Goes through the button's click so the loading guard + spinner still apply.
+  private bindEnterToApply(controls: InjectedControl[], button: HTMLElement) {
+    controls.forEach((control) => {
+      const onKeydown = (event: KeyboardEvent) => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault();
+        this.enableIfValued(control);
+        button.click();
+      };
+      if (control.minInput) control.minInput.addEventListener('keydown', onKeydown);
+      if (control.maxInput) control.maxInput.addEventListener('keydown', onKeydown);
+    });
+  }
+
+  // Tick a control whose min or max box holds a value. Fires change so the wrapper picks up
+  // `bt-is-enabled` and any Not marking is cleared (same path as a manual tick).
+  private enableIfValued(control: InjectedControl) {
+    const hasValue = Boolean(control.minInput?.value || control.maxInput?.value);
+    if (!hasValue || control.enabledInput.checked) return;
+    control.enabledInput.checked = true;
+    control.enabledInput.dispatchEvent(new Event('change'));
   }
 
   // Returns true once the new search has been initiated (success), false on any bail

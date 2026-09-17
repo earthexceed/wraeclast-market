@@ -3,6 +3,25 @@
 All notable changes to **Wraeclast Market** are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+> **Using the original Better Trading (or another fork of it) too?** Disable it before enabling
+> Wraeclast Market. Both are built from the same code and inject the same panels, buttons and filter
+> controls into the trade site, so running them together overlaps and duplicates everything. Keep
+> only one enabled.
+
+## [Unreleased]
+
+### Added
+
+- **Enter applies** — pressing Enter in any stat-filter min/max box runs Apply on the spot (same
+  loading guard as the button). The mod you typed in is ticked for you when its box holds a value;
+  an empty box just applies whatever is already ticked.
+
+### Changed
+
+- **Compatibility notice** — the What's New page, About panel, README and store listing now say to
+  disable the original Better Trading (or any other fork) before using Wraeclast Market, since both
+  inject the same controls and overlap.
+
 ## [2.6.0] — "Allocates …" & Mutated mod filtering
 
 ### Added

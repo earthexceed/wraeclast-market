@@ -5,6 +5,7 @@ page:
       title: What's new
       description: See everything this release adds, on the What's New page.
       button: Open What's New
+      compat: "Also have the original Better Trading (or another fork of it) installed? Disable it first — both add the same panels and controls to the trade site and overlap. Keep only one enabled."
     enhancers:
       title: Enabled item result enhancers
       equivalent-pricings: Equivalent pricings (powered by poe.ninja)

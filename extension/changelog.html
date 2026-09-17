@@ -22,6 +22,10 @@
   .sub { margin: 6px 0 12px; font-size: 15px; color: #9c916a; letter-spacing: 3px; text-transform: uppercase; }
   .ver { display: inline-block; padding: 2px 10px; border: 1px solid #6b5a2e; border-radius: 12px; font-size: 12px; color: #e8c873; }
   .intro { text-align: center; color: #b7ad8c; margin: 0 0 30px; }
+  .notice { display: flex; gap: 12px; align-items: flex-start; background: #1d1408; border: 1px solid #8a5609; border-left: 4px solid #e0a33a; border-radius: 6px; padding: 14px 18px; margin: -10px 0 26px; color: #e6d9b3; }
+  .notice .icon { flex: none; font-size: 22px; line-height: 1.2; }
+  .notice p { margin: 0; }
+  .notice strong { color: #f0c860; }
   .card { background: #15110a; border: 1px solid #3a3320; border-left: 3px solid #c8a24b; border-radius: 6px; padding: 16px 20px; margin: 0 0 16px; }
   .card h2 { margin: 0 0 6px; font-size: 18px; color: #e8c873; font-weight: 600; }
   .new { display: inline-block; margin-left: 8px; padding: 1px 8px; font-size: 11px; letter-spacing: 1px; color: #0b0906; background: #5fd35f; border-radius: 10px; vertical-align: middle; font-weight: 700; }
@@ -45,6 +49,11 @@
   </header>
 
   <p class="intro">Thanks for updating! Here's what's new — and everything this tool adds to the Path of Exile trade site.</p>
+
+  <div class="notice" role="note">
+    <span class="icon" aria-hidden="true">⚠️</span>
+    <p><strong>Also have the original Better Trading (or another fork of it) installed? Disable it first.</strong> Wraeclast Market is built on the same code, so both extensions add the same panels, buttons and filter controls to the trade site and end up overlapping and duplicating each other. Keep only one of them enabled — turn the other off at <span class="hint">chrome://extensions</span>.</p>
+  </div>
 
   <div class="card">
     <h2>"Allocates …" &amp; Mutated mod filtering <span class="new">NEW</span></h2>
@@ -107,6 +116,7 @@
     <ul>
       <li>Unticking a mod and applying now <strong>removes</strong> that filter.</li>
       <li>Min starts empty (like the site's own filters) — tick a mod to match its presence, or type a value.</li>
+      <li>Press <strong>Enter</strong> in any min/max box to Apply on the spot — the mod you typed in is ticked for you.</li>
       <li>The hide/show eye toggles the filter controls on <strong>every</strong> result at once.</li>
     </ul>
   </div>
@@ -168,6 +178,7 @@
   </div>
 
   <footer>
+    Running the original <strong>Better Trading</strong> (or another fork) alongside this? Keep only one enabled — they add the same controls and overlap.<br>
     You can toggle any of these in the extension's <strong>About</strong> panel on the trade page.<br>
     <a href="https://github.com/earthexceed/wraeclast-market" target="_blank" rel="noopener">github.com/earthexceed/wraeclast-market</a>
   </footer>

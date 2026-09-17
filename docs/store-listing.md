@@ -15,13 +15,15 @@ PoE & PoE2 trade tools: stat filters, quality simulator, PoB export, poe.ninja p
 
 Wraeclast Market enhances the official Path of Exile and Path of Exile 2 trade sites with quality-of-life tools that make searching, pricing and organizing items faster.
 
+BEFORE YOU START — if you already have the original Better Trading extension (or another fork of it) installed, disable or remove it before enabling Wraeclast Market. Both are built from the same code and add the same panels, buttons and filter controls to the trade site, so running them together overlaps and duplicates everything. Keep only one enabled.
+
 FEATURES
 
 • Roll quality % — every rolled prefix/suffix shows how high it rolled within its tier range, as a colour-graded pill beside the item (red = low to green = high). A corrupted over-roll (a value past the normal tier max) shows up as an animated rainbow, and the red Mutated mods on Vaal-cultivated uniques get their roll % too. It's read straight from the trade card, so it adds no extra requests.
 
 • Corrupted quick-filter — corrupted items get a 3-state Any / Yes / No toggle right below the Corrupted line. Click one and the search's Corrupted (or Twice Corrupted) filter is set and your search re-runs in place — no digging into the Miscellaneous panel.
 
-• Apply stat filters from results — inline min/max boxes next to every mod. Tick the mods you care about, hit Apply, and your search re-runs in place (no page reload) — fast and light on the trade site's rate limit. Reads each mod's exact stat id, so local/global and fractured/desecrated/crafted variants are matched correctly, and mods with no number (e.g. "Cannot be Ignited") are filterable by presence. Untick a mod to drop its filter; a hide/show eye tucks the controls away when they cover a long mod.
+• Apply stat filters from results — inline min/max boxes next to every mod. Tick the mods you care about, hit Apply, and your search re-runs in place (no page reload) — fast and light on the trade site's rate limit. Reads each mod's exact stat id, so local/global and fractured/desecrated/crafted variants are matched correctly, and mods with no number (e.g. "Cannot be Ignited") are filterable by presence. Untick a mod to drop its filter; a hide/show eye tucks the controls away when they cover a long mod. Press Enter in any min/max box to Apply on the spot.
 
 • Per-mod "Not" exclude — every mod row also gets a small Ø button: click it and that mod is instantly added to the search's Not group and the search re-runs in place (no Apply needed); click again to un-exclude. Excluded mods glow red and stay marked across re-runs. Works on "Allocates …" notables (e.g. Megalomaniac) and Mutated mods too — require or exclude specific passives right from the results.
 

@@ -349,4 +349,62 @@ describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter', () => {
     down.click();
     expect(min.value).to.equal('0'); // clamped, never negative
   });
+
+  it('applies on Enter in a min/max box, ticking the mod you typed in first', () => {
+    service.activeFilters = {};
+    // Keep the trade API out of it: Enter must reach Apply's click path, observed through a stubbed
+    // handleApply (the real one posts to the page-bridge / search endpoint).
+    let applied = 0;
+    // eslint-disable-next-line @typescript-eslint/require-await
+    (service as any).handleApply = async () => {
+      applied += 1;
+      return false;
+    };
+
+    container.insertAdjacentHTML('afterbegin', `<div class="item-popup__content">${critMod('14%')}</div>`);
+    const itemElement = container.querySelector('.item-popup__content') as HTMLElement;
+
+    service.enhance(itemElement);
+
+    const wrapper = itemElement.querySelector('.bt-apply-stat-filter') as HTMLElement;
+    const min = wrapper.querySelector('input[data-bound="min"]') as HTMLInputElement;
+    const enabled = wrapper.querySelector('.bt-apply-stat-filter-enabled') as HTMLInputElement;
+    expect(enabled.checked).to.equal(false);
+
+    // Any other key is left alone.
+    min.value = '10';
+    min.dispatchEvent(new KeyboardEvent('keydown', {key: 'a'}));
+    expect(applied).to.equal(0);
+    expect(enabled.checked).to.equal(false);
+
+    // Enter with a typed value: this mod is ticked (wrapper lights up too) and Apply runs.
+    min.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));
+    expect(enabled.checked).to.equal(true);
+    expect(wrapper.classList.contains('bt-is-enabled')).to.equal(true);
+    expect(applied).to.equal(1);
+  });
+
+  it('does not tick an empty box on Enter — it just applies what is already enabled', () => {
+    service.activeFilters = {};
+    let applied = 0;
+    // eslint-disable-next-line @typescript-eslint/require-await
+    (service as any).handleApply = async () => {
+      applied += 1;
+      return false;
+    };
+
+    container.insertAdjacentHTML('afterbegin', `<div class="item-popup__content">${critMod('14%')}</div>`);
+    const itemElement = container.querySelector('.item-popup__content') as HTMLElement;
+
+    service.enhance(itemElement);
+
+    const wrapper = itemElement.querySelector('.bt-apply-stat-filter') as HTMLElement;
+    const max = wrapper.querySelector('input[data-bound="max"]') as HTMLInputElement;
+    const enabled = wrapper.querySelector('.bt-apply-stat-filter-enabled') as HTMLInputElement;
+
+    max.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));
+
+    expect(enabled.checked).to.equal(false); // nothing typed → nothing to opt into
+    expect(applied).to.equal(1); // …but Enter still applies (handleApply reports "none enabled")
+  });
 });
