@@ -6,7 +6,7 @@ PoE & PoE2 fork of **Better Trading** (Chrome MV3 extension enhancing pathofexil
 
 ## Current state (TL;DR)
 
-- On branch **`master`**, `master...origin/master [ahead 16]` — NOT pushed (push only when the user asks).
+- On branch **`master`**, `master...origin/master [ahead 17]` — NOT pushed (push only when the user asks).
 - **Released as 2.7.0 (2026-09-18 session) — what went in:**
   1. `feat(apply-stat-filter)`: **Enter in any stat-filter min/max box runs Apply** (goes through the button's own click → loading guard/spinner intact; `bindEnterToApply` + `enableIfValued` in `apply-stat-filter.ts`). The mod whose box has focus is **ticked first when it holds a value** (change event fired so `bt-is-enabled` + Not-exclusivity apply); an empty box just applies what's already ticked. Plus a **"disable the original Better Trading first" compatibility notice** on 5 surfaces: `extension/changelog.html` (amber `.notice` callout under the intro + a footer line), About panel (`page.about.whats-new.compat` → `.section-note`), `README.md`, `CHANGELOG.md` (blockquote + `[Unreleased]` section), `docs/store-listing.md` ("BEFORE YOU START" paragraph).
   2. `test(apply-stat-filter)`: repaired 3 stale tests (presence-mod wrappers asserted `an('HTMLElement')` — chai reports `HTMLSpanElement`, now `instanceOf`; the spinner test still expected min pre-filled, but min starts empty since 2.2.0). `ember test --filter ApplyStatFilter` → **19/19 pass**.
@@ -15,6 +15,7 @@ PoE & PoE2 fork of **Better Trading** (Chrome MV3 extension enhancing pathofexil
 - `dist/dev` is current with master. **Live-tested by the user on the trade site 2026-09-18 — passed** (Enter→Apply with auto-tick, About-panel compat note, What's New callout, PoB copy fix).
 - **Store-ready build:** **`C:\Project\BetterTradingPOE2\wraeclast-market-2.7.0.zip`** (manifest 2.7.0, production build of master from this session) — ready to upload. Re-zip after any change: prod build → scaffold prod → Compress-Archive `dist/staged/*` (see Build). **Gotcha: scaffolding `production` does NOT update `dist/dev` — run `scaffold-extension.js dev` too if testing static `extension/*` files (e.g. changelog.html, the shots) in the unpacked dev build.**
 - **Web Store listing text:** `docs/store-listing.md` (title / summary / description).
+- **Public landing page (live 2026-09-19): https://codex-wiki.com/wraeclast-market/** — lives in the user's portal repo `C:\Project\codex-wiki\portal\wraeclast-market\` (plain HTML + Tailwind Play CDN, EN + TH; read that repo's `CLAUDE.md`), plus a `#wraeclast-market` showcase section on the portal home page. Deploy = `git push origin main` there (Render, ~30 s) — only when the user asks. The page names no version on purpose, so releases need no portal edit; refresh its WebP screenshots (converted from `extension/shot-*`) only when the UI changes. Good candidate for the store listing's Website / homepage field.
 - Verify via `npx tsc --noEmit` (only 2 known `@types` ChaiPlugin errors OK) + `ember build` + `ember test --filter` + live browser. (The old "tests can't run on Node 24" note was wrong — that's `ember exam`; `ember test` works.)
 
 ## PoE1 support (2026-06-23 session — committed, awaiting reload-test)
@@ -56,6 +57,6 @@ GGG migrated PoE1 `/trade` to PoE2's modern DOM, so most enhancers already worke
 
 1. ~~Live-check Enter→Apply, the compat notice and the copy-item fix~~ — **done, the user tested the dev build live 2026-09-18 and reported it passing.**
 2. **Upload `wraeclast-market-2.7.0.zip`** to the Chrome Web Store + paste `docs/store-listing.md` into the listing (the user does this). Release recipe for next time: bump `package.json`; rename the CHANGELOG `[Unreleased]` heading to the version; bump the badge + add a NEW card on `extension/changelog.html`; refresh `docs/store-listing.md`; prod build → scaffold prod → zip; rebuild dev. No git tag (tags stopped at v2.4.0) and `package-lock.json`'s version is never bumped (still 1.9.1).
-3. **Push to GitHub only when the user asks** (master is 16 ahead).
+3. **Push to GitHub only when the user asks** (master is 17 ahead).
 4. Not live-verified (low risk — shared modern DOM): quality-projection on a PoE1 weapon/armour, and the PoE1 max-sockets warning on an armour-with-sockets page. Copy-for-CoE produces output on PoE1 but its CoE-PoE1 import wasn't tested.
 5. Open question (pre-existing): whether the trade site's *displayed* jewellery mod values already include existing quality (only matters when adjusting % on an item that already has quality; the no-quality case is exact).
