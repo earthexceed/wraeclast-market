@@ -31,7 +31,7 @@ FEATURES
 
 • Quality projection (weapons & armour) — see weapon Physical Damage and armour defences projected to 20% quality for at-a-glance comparison.
 
-• Copy for Path of Building — one click copies a listing in PoB import format; paste straight into Path of Building.
+• Copy for Path of Building — one click copies a listing in PoB import format; paste straight into Path of Building. Search-only lines (pseudo totals, the stat block under an "Allocates …" notable) are left out, so nothing gets counted twice.
 
 • Copy for Craft of Exile — one click copies a listing in Craft of Exile's import format; paste into craftofexile.com (PoE2) to load the item's base with its mods matched, ready to plan crafts.
 

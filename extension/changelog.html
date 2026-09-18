@@ -45,7 +45,7 @@
     <img class="logo" src="logo.png" alt="Wraeclast Market logo">
     <h1>WRAECLAST MARKET</h1>
     <div class="sub">What's New</div>
-    <span class="ver">v2.6.0 · Path of Exile 1 &amp; 2</span>
+    <span class="ver">v2.7.0 · Path of Exile 1 &amp; 2</span>
   </header>
 
   <p class="intro">Thanks for updating! Here's what's new — and everything this tool adds to the Path of Exile trade site.</p>
@@ -53,6 +53,11 @@
   <div class="notice" role="note">
     <span class="icon" aria-hidden="true">⚠️</span>
     <p><strong>Also have the original Better Trading (or another fork of it) installed? Disable it first.</strong> Wraeclast Market is built on the same code, so both extensions add the same panels, buttons and filter controls to the trade site and end up overlapping and duplicating each other. Keep only one of them enabled — turn the other off at <span class="hint">chrome://extensions</span>.</p>
+  </div>
+
+  <div class="card">
+    <h2>Press Enter to Apply <span class="new">NEW</span></h2>
+    <p>Type a value into any mod's <strong>min/max</strong> box and hit <strong>Enter</strong> — the search re-runs right away, no reaching for the Apply button. The mod you typed in is <strong>ticked for you</strong>, so the value you just entered is always part of the filter; an empty box simply applies whatever is already ticked.</p>
   </div>
 
   <div class="card">
@@ -80,6 +85,7 @@
   <div class="card">
     <h2>Fixes</h2>
     <ul>
+      <li><strong>Copy for PoB</strong> no longer pastes search-only lines — pseudo totals ("+84 total maximum Mana") and the stat block the site prints under an <strong>"Allocates …"</strong> notable are left out, so Path of Building doesn't count those stats twice.</li>
       <li><strong>Copy buttons</strong> now appear on items with no filterable mods (e.g. a Megalomaniac jewel whose only lines are "Allocates …") — they sit in the usual bottom-left spot.</li>
       <li><strong>Roll quality %</strong> accounts for catalyst quality — a 40%-quality ring's boosted values no longer read as impossible over-rolls.</li>
       <li>The toolkit <strong>sometimes didn't load</strong> when opening a saved search directly — fixed.</li>
@@ -116,7 +122,6 @@
     <ul>
       <li>Unticking a mod and applying now <strong>removes</strong> that filter.</li>
       <li>Min starts empty (like the site's own filters) — tick a mod to match its presence, or type a value.</li>
-      <li>Press <strong>Enter</strong> in any min/max box to Apply on the spot — the mod you typed in is ticked for you.</li>
       <li>The hide/show eye toggles the filter controls on <strong>every</strong> result at once.</li>
     </ul>
   </div>

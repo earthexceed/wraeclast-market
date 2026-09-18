@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 > controls into the trade site, so running them together overlaps and duplicates everything. Keep
 > only one enabled.
 
-## [Unreleased]
+## [2.7.0] — Enter to Apply & a cleaner PoB copy
 
 ### Added
 
