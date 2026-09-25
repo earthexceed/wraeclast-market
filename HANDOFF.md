@@ -1,12 +1,13 @@
 # Wraeclast Market — Session Handoff
 
-Last updated: 2026-09-18
+Last updated: 2026-09-25
 
 PoE & PoE2 fork of **Better Trading** (Chrome MV3 extension enhancing pathofexile.com **trade** + **trade2**). Code in `better-trading-poe2/`. Rebranded **Wraeclast Market**. Released **v2.7.0** — Enter-to-Apply in the stat-filter boxes, a cleaner PoB copy, and the "disable the original Better Trading" notice (2.4.0→2.6.0 added roll-quality %, the Corrupted quick-filter, per-mod **Ø Not** exclude, and "Allocates …" / Mutated mod filtering — see `CHANGELOG.md`). 2.3.0 was the **Mageblood Legacy effects** tooltip; 2.2.0 carried CoE export + in-place Apply + PoE1 support.
 
 ## Current state (TL;DR)
 
-- On branch **`master`**, `master...origin/master [ahead 17]` — NOT pushed (push only when the user asks).
+- On branch **`master`**, `master...origin/master [ahead 19]` — NOT pushed (push only when the user asks).
+- **Unreleased on master (2026-09-25):** `charm-slots` enhancer — colours a belt's "Has N Charm Slots" line by count (1 red `#ff5b52`, 2 orange `#ef9f43`, 3+ green `#6cc46c`). It only adds `bt-cs` + `bt-cs-<n>` to the existing mod row, so nothing is injected and the PoB/CoE copies are untouched. Matching + styles follow the mageblood-legacy pattern (`.item-mod [data-field^="stat."]` text match, then `[data-field^='stat.']` + `*` colour with `!important`). Unit-tested; **not yet checked on the live site** — the trade site's Cloudflare check blocks the isolated browser pane, so use your own Chrome. Still to do at release: a NEW card on `extension/changelog.html`, a README bullet and a store-listing line.
 - **Released as 2.7.0 (2026-09-18 session) — what went in:**
   1. `feat(apply-stat-filter)`: **Enter in any stat-filter min/max box runs Apply** (goes through the button's own click → loading guard/spinner intact; `bindEnterToApply` + `enableIfValued` in `apply-stat-filter.ts`). The mod whose box has focus is **ticked first when it holds a value** (change event fired so `bt-is-enabled` + Not-exclusivity apply); an empty box just applies what's already ticked. Plus a **"disable the original Better Trading first" compatibility notice** on 5 surfaces: `extension/changelog.html` (amber `.notice` callout under the intro + a footer line), About panel (`page.about.whats-new.compat` → `.section-note`), `README.md`, `CHANGELOG.md` (blockquote + `[Unreleased]` section), `docs/store-listing.md` ("BEFORE YOU START" paragraph).
   2. `test(apply-stat-filter)`: repaired 3 stale tests (presence-mod wrappers asserted `an('HTMLElement')` — chai reports `HTMLSpanElement`, now `instanceOf`; the spinner test still expected min pre-filled, but min starts empty since 2.2.0). `ember test --filter ApplyStatFilter` → **19/19 pass**.
@@ -57,6 +58,7 @@ GGG migrated PoE1 `/trade` to PoE2's modern DOM, so most enhancers already worke
 
 1. ~~Live-check Enter→Apply, the compat notice and the copy-item fix~~ — **done, the user tested the dev build live 2026-09-18 and reported it passing.**
 2. **Upload `wraeclast-market-2.7.0.zip`** to the Chrome Web Store + paste `docs/store-listing.md` into the listing (the user does this). Release recipe for next time: bump `package.json`; rename the CHANGELOG `[Unreleased]` heading to the version; bump the badge + add a NEW card on `extension/changelog.html`; refresh `docs/store-listing.md`; prod build → scaffold prod → zip; rebuild dev. No git tag (tags stopped at v2.4.0) and `package-lock.json`'s version is never bumped (still 1.9.1).
-3. **Push to GitHub only when the user asks** (master is 17 ahead).
-4. Not live-verified (low risk — shared modern DOM): quality-projection on a PoE1 weapon/armour, and the PoE1 max-sockets warning on an armour-with-sockets page. Copy-for-CoE produces output on PoE1 but its CoE-PoE1 import wasn't tested.
-5. Open question (pre-existing): whether the trade site's *displayed* jewellery mod values already include existing quality (only matters when adjusting % on an item that already has quality; the no-quality case is exact).
+3. **Live-check the charm-slot colours** on a page of belts (reload the unpacked extension, reopen the trade tab).
+4. **Push to GitHub only when the user asks** (master is 19 ahead).
+5. Not live-verified (low risk — shared modern DOM): quality-projection on a PoE1 weapon/armour, and the PoE1 max-sockets warning on an armour-with-sockets page. Copy-for-CoE produces output on PoE1 but its CoE-PoE1 import wasn't tested.
+6. Open question (pre-existing): whether the trade site's *displayed* jewellery mod values already include existing quality (only matters when adjusting % on an item that already has quality; the no-quality case is exact).
