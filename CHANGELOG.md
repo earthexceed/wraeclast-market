@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 > controls into the trade site, so running them together overlaps and duplicates everything. Keep
 > only one enabled.
 
+## [Unreleased]
+
+### Added
+
+- **Charm slots coloured on belts** — a belt's "Has N Charm Slots" line is coloured by the count:
+  one slot red, two orange, three green, so the number reads at a glance while scrolling. It only
+  recolours the existing line, so nothing moves and the PoB/CoE copies are unchanged. Toggle it in
+  the About panel.
+
 ## [2.7.0] — Enter to Apply & a cleaner PoB copy
 
 ### Added

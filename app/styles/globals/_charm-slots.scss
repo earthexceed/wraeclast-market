@@ -1,0 +1,21 @@
+// Charm slots: the belt's "Has N Charm Slots" line, coloured by the count — 1 red, 2 orange,
+// 3 green — so it reads at a glance while scrolling a page of belts.
+//
+// The enhancer only adds a class to the existing mod row (no injected element, no layout shift).
+// The trade site colours mod text on the value span AND on its inner spans, so both are overridden
+// here, the same way the Mageblood highlights do it.
+
+.bt-cs-1 [data-field^='stat.'],
+.bt-cs-1 [data-field^='stat.'] * {
+  color: #ff5b52 !important;
+}
+
+.bt-cs-2 [data-field^='stat.'],
+.bt-cs-2 [data-field^='stat.'] * {
+  color: #ef9f43 !important;
+}
+
+.bt-cs-3 [data-field^='stat.'],
+.bt-cs-3 [data-field^='stat.'] * {
+  color: #6cc46c !important;
+}
