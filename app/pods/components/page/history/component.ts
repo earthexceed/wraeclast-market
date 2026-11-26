@@ -47,17 +47,19 @@ export default class PageHistory extends Component {
     }
   }
 
+  // 'history-change', not 'change': on the rebuilt trade site an entry is logged when a search's
+  // results render, which is usually a tick where the URL itself did not move.
   @action
-  subscribeToLocationChange() {
-    this.tradeLocation.on('change', this, this.handleTradeLocationChange);
+  subscribeToHistoryChange() {
+    this.tradeLocation.on('history-change', this, this.handleHistoryChange);
   }
 
   @action
-  unsubscribeToLocationChange() {
-    this.tradeLocation.off('change', this, this.handleTradeLocationChange);
+  unsubscribeToHistoryChange() {
+    this.tradeLocation.off('history-change', this, this.handleHistoryChange);
   }
 
-  private handleTradeLocationChange() {
+  private handleHistoryChange() {
     // eslint-disable-next-line @typescript-eslint/no-floating-promises
     (this.refetchHistoryTask as Task).perform();
   }

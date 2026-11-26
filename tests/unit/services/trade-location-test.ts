@@ -10,6 +10,13 @@ import TradeLocation from 'better-trading/services/trade-location';
 import {Task} from 'better-trading/types/ember-concurrency';
 import delay from 'better-trading/tests/helpers/delay';
 
+// Real slugs of the rebuilt (Vue 3) trade site, where the slug is the gzipped query itself: a blank
+// trade2 search form, and the same form after typing an item level.
+const BLANK_QUERY_SLUG =
+  'H4sIAAAAAAAACqtWKi5JLCktVrKqVsovKMnMz1OyUipOTS4tSkzKSVWq1QHLFytZRVcrlVQWpCpZKSXmpSjpKKVl5pSkFoEkYmtjawH6Jta0RwAAAA';
+const EDITED_QUERY_SLUG =
+  'H4sIAAAAAAAACk2KQQqAIBRE7zJrV63iXyUkrAw-mIp-gxDvHtbG2cw83lRkMVIyqCJE4eBByHYvyWzOoqnPZ9BSIU-0IBh_QOFkJzZ1oZse8L-tAw-T3e16X-xB89R6XlgGv0aCAAAA';
+
 describe('Unit | Services | TradeLocation', () => {
   setupTest();
 
@@ -240,8 +247,22 @@ describe('Unit | Services | TradeLocation', () => {
   });
 
   describe('locationPollingTask', () => {
+    let resultSet: HTMLElement | null = null;
+
+    // What the trade site does when a search has run: it mounts a brand new result container.
+    const renderResultSet = () => {
+      if (resultSet) resultSet.remove();
+
+      resultSet = document.createElement('div');
+      resultSet.className = 'resultset';
+      document.body.appendChild(resultSet);
+    };
+
     afterEach(() => {
       (service.locationPollingTask as Task).cancelAll();
+
+      if (resultSet) resultSet.remove();
+      resultSet = null;
     });
 
     describe(`when the location switches to a new trade`, () => {
@@ -263,12 +284,15 @@ describe('Unit | Services | TradeLocation', () => {
           .returns(Promise.resolve());
 
         const changeSpy = sinon.spy();
+        const historyChangeSpy = sinon.spy();
         service.on('change', changeSpy);
+        service.on('history-change', historyChangeSpy);
 
         // eslint-disable-next-line @typescript-eslint/no-floating-promises
         (service.locationPollingTask as Task).perform();
         await delay(150);
 
+        expect(historyChangeSpy).to.have.been.calledOnce;
         expect(changeSpy).to.have.been.calledOnceWith({
           oldTradeLocation: {
             version: '1',
@@ -344,6 +368,105 @@ describe('Unit | Services | TradeLocation', () => {
         await delay(150);
 
         expect(changeSpy).to.not.have.been.called;
+      });
+
+      it('should not log a classic id again just because its results are on the page', async () => {
+        renderResultSet();
+        tradeLocationHistoryMock.expects('maybeLogTradeLocation').never();
+
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises
+        (service.locationPollingTask as Task).perform();
+        await delay(150);
+      });
+    });
+
+    // The rebuilt site pushes a new slug after every edit of its form and leaves the URL alone when
+    // the search runs, so there a history entry follows the results, not the URL.
+    describe('when the slug is the compressed query of the rebuilt trade site', () => {
+      const blankLocation = {
+        version: '2',
+        type: 'search',
+        slug: BLANK_QUERY_SLUG,
+        league: 'poe2/Standard',
+        isLive: false,
+      };
+
+      beforeEach(() => {
+        window.location.pathname = `/trade2/search/poe2/Standard/${BLANK_QUERY_SLUG}`;
+        service.lastTradeLocation = service.currentTradeLocation;
+      });
+
+      it('should not log an edit of the form, only fire the change event', async () => {
+        window.location.pathname = `/trade2/search/poe2/Standard/${EDITED_QUERY_SLUG}`;
+        tradeLocationHistoryMock.expects('maybeLogTradeLocation').never();
+
+        const changeSpy = sinon.spy();
+        const historyChangeSpy = sinon.spy();
+        service.on('change', changeSpy);
+        service.on('history-change', historyChangeSpy);
+
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises
+        (service.locationPollingTask as Task).perform();
+        await delay(150);
+
+        expect(changeSpy).to.have.been.calledOnce;
+        expect(historyChangeSpy).to.not.have.been.called;
+      });
+
+      it('should log a search once when its results render, though the URL did not move', async () => {
+        renderResultSet();
+        tradeLocationHistoryMock
+          .expects('maybeLogTradeLocation')
+          .once()
+          .withArgs(blankLocation)
+          .returns(Promise.resolve());
+
+        const changeSpy = sinon.spy();
+        const historyChangeSpy = sinon.spy();
+        service.on('change', changeSpy);
+        service.on('history-change', historyChangeSpy);
+
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises
+        (service.locationPollingTask as Task).perform();
+        await delay(150);
+
+        expect(historyChangeSpy).to.have.been.calledOnce;
+        expect(changeSpy).to.not.have.been.called;
+      });
+
+      it('should not log the edits made while the results of the last search stay on the page', async () => {
+        renderResultSet();
+        tradeLocationHistoryMock
+          .expects('maybeLogTradeLocation')
+          .once()
+          .withArgs(blankLocation)
+          .returns(Promise.resolve());
+
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises
+        (service.locationPollingTask as Task).perform();
+        await delay(150);
+
+        window.location.pathname = `/trade2/search/poe2/Standard/${EDITED_QUERY_SLUG}`;
+        await delay(150);
+      });
+
+      it('should log the next search, which renders a new result set', async () => {
+        renderResultSet();
+        const logExpectation = tradeLocationHistoryMock
+          .expects('maybeLogTradeLocation')
+          .twice()
+          .returns(Promise.resolve());
+
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises
+        (service.locationPollingTask as Task).perform();
+        await delay(150);
+
+        window.location.pathname = `/trade2/search/poe2/Standard/${EDITED_QUERY_SLUG}`;
+        renderResultSet();
+        await delay(150);
+
+        const loggedSlugs = logExpectation.args.map(([tradeLocation]: [{slug: string}]) => tradeLocation.slug);
+        expect(loggedSlugs).to.deep.equal([BLANK_QUERY_SLUG, EDITED_QUERY_SLUG]);
       });
     });
   });

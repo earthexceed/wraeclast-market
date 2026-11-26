@@ -6,6 +6,9 @@ import enUS from 'date-fns/locale/en-US';
 // Types
 import {TradeLocationHistoryStruct} from 'better-trading/types/trade-location';
 
+// Utilities
+import {describeTradeLocation} from 'better-trading/utilities/trade-slug';
+
 interface Args {
   historyEntry: TradeLocationHistoryStruct;
 }
@@ -20,7 +23,9 @@ export default class EntryLink extends Component<Args> {
     });
   }
 
-  get formattedSlug() {
-    return [this.args.historyEntry.type, this.args.historyEntry.league, this.args.historyEntry.slug].join('/');
+  // "search/Legion/q1w2e3r4t5" for a classic id, "search/poe2/Forbidden Rites" when the slug is
+  // the rebuilt site's compressed query — 260-odd characters of base64 nobody can read.
+  get formattedLocation() {
+    return describeTradeLocation(this.args.historyEntry);
   }
 }

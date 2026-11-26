@@ -11,6 +11,10 @@ import fakeTradeLocationHistory from 'better-trading/tests/fixtures/trade-locati
 import TradeLocationHistory from 'better-trading/services/trade-location/history';
 import {TradeLocationStruct} from 'better-trading/types/trade-location';
 
+// A real slug of the rebuilt (Vue 3) trade site: the gzipped query of a blank trade2 search form.
+const COMPRESSED_SLUG =
+  'H4sIAAAAAAAACqtWKi5JLCktVrKqVsovKMnMz1OyUipOTS4tSkzKSVWq1QHLFytZRVcrlVQWpCpZKSXmpSjpKKVl5pSkFoEkYmtjawH6Jta0RwAAAA';
+
 describe('Unit | Services | TradeLocation | History', () => {
   setupTest();
 
@@ -61,6 +65,50 @@ describe('Unit | Services | TradeLocation | History', () => {
         type: 'search',
         isLive: true,
       } as TradeLocationStruct);
+    });
+
+    // On the rebuilt trade site the slug is the whole query, compressed: running a search again gives
+    // the very same slug, and TradeLocation offers it every time its results render.
+    it('should not log a compressed slug twice when the same search is run again', async () => {
+      storageMock
+        .expects('getValue')
+        .once()
+        .returns(
+          Promise.resolve([
+            fakeTradeLocationHistory({version: '2', slug: COMPRESSED_SLUG, league: 'poe2/Standard', type: 'search'}),
+          ])
+        );
+
+      storageMock.expects('setValue').never();
+
+      await service.maybeLogTradeLocation({
+        version: '2',
+        slug: COMPRESSED_SLUG,
+        league: 'poe2/Standard',
+        type: 'search',
+      });
+    });
+
+    it('should log a compressed slug whole, the entry link needs all of it', async () => {
+      storageMock
+        .expects('getValue')
+        .once()
+        .returns(Promise.resolve([fakeTradeLocationHistory({slug: 'last-entry', league: 'foo', type: 'search'})]));
+
+      const setValueCall = storageMock.expects('setValue').once().returns(Promise.resolve());
+
+      await service.maybeLogTradeLocation({
+        version: '2',
+        slug: COMPRESSED_SLUG,
+        league: 'poe2/Standard',
+        type: 'search',
+      });
+
+      const [[, persistedEntries]] = setValueCall.args;
+      expect(persistedEntries.length).to.be.equal(2);
+      expect(persistedEntries[0].slug).to.be.equal(COMPRESSED_SLUG);
+      expect(persistedEntries[0].version).to.be.equal('2');
+      expect(persistedEntries[1].slug).to.be.equal('last-entry');
     });
 
     it('should prepend a valid entry', async () => {

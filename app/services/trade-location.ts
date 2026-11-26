@@ -15,17 +15,30 @@ import {
 import {Task} from 'better-trading/types/ember-concurrency';
 import TradeLocationHistory from 'better-trading/services/trade-location/history';
 
+// Utilities
+import {isCompressedSlug} from 'better-trading/utilities/trade-slug';
+
 // Config
 import config from 'better-trading/config/environment';
 
 // Constants
 const BASE_URL = 'https://www.pathofexile.com';
 
+// Selectors
+// The site's result container. The site re-creates it every time a search actually runs (its
+// results block unmounts while the request is in flight) — a search with no results and the bulk
+// exchange included — and nothing else replaces it: not an edit of the form, not "load more", not
+// a layout switch, not showing or hiding the form. Read live on the rebuilt site, 2026-11-21.
+const RESULT_SET_SELECTOR = '.resultset';
+
 export default class TradeLocation extends Service.extend(Evented) {
   @service('trade-location/history')
   tradeLocationHistory: TradeLocationHistory;
 
   lastTradeLocation: ExactTradeLocationStruct = this.currentTradeLocation;
+
+  // The result sets the history has already been offered, so that a search counts once.
+  private offeredResultSets = new WeakSet<Element>();
 
   get version(): TradeSiteVersion {
     return this.currentTradeLocation.version;
@@ -54,14 +67,23 @@ export default class TradeLocation extends Service.extend(Evented) {
   @restartableTask
   *locationPollingTask() {
     const currentTradeLocation = this.currentTradeLocation;
+    const hasLocationChanged = !this.compareExactTradeLocations(this.lastTradeLocation, currentTradeLocation);
+    const newResultSet = this.findNewResultSet();
 
-    if (!this.compareExactTradeLocations(this.lastTradeLocation, currentTradeLocation)) {
+    if (this.isSearchToLog(currentTradeLocation, hasLocationChanged, Boolean(newResultSet))) {
+      yield this.tradeLocationHistory.maybeLogTradeLocation(currentTradeLocation);
+      this.trigger('history-change');
+    }
+    // Only once the history has been offered it: a tick cancelled above (the task restarts on every
+    // window focus) then finds the same result set again instead of losing the search.
+    if (newResultSet) this.offeredResultSets.add(newResultSet);
+
+    if (hasLocationChanged) {
       const changeEvent: TradeLocationChangeEvent = {
         oldTradeLocation: this.lastTradeLocation,
         newTradeLocation: currentTradeLocation,
       };
 
-      yield this.tradeLocationHistory.maybeLogTradeLocation(currentTradeLocation);
       this.trigger('change', changeEvent);
       this.lastTradeLocation = currentTradeLocation;
     }
@@ -104,6 +126,28 @@ export default class TradeLocation extends Service.extend(Evented) {
 
   async clearHistoryEntries() {
     return this.tradeLocationHistory.clearHistoryEntries();
+  }
+
+  // Whether this tick saw a search worth a history entry.
+  //
+  // A classic short id is minted by the server when a search runs, so a new one in the URL IS a new
+  // search. A compressed slug is the query itself and the rebuilt site pushes a new one after every
+  // edit of its form (and gives a blank form one on page load), while running the search leaves the
+  // URL alone — logging those by URL wrote an entry per edit and none per search. For them, the
+  // search is the moment its results render.
+  private isSearchToLog(tradeLocation: TradeLocationStruct, hasLocationChanged: boolean, hasNewResultSet: boolean) {
+    if (isCompressedSlug(tradeLocation.slug)) return hasNewResultSet;
+
+    return hasLocationChanged;
+  }
+
+  // The result container on the page, when it is one the history was not offered yet. A read of
+  // the DOM only: this runs on every polling tick, so it must never touch the trade API.
+  private findNewResultSet(): Element | null {
+    const resultSet = window.document.querySelector(RESULT_SET_SELECTOR);
+    if (!resultSet || this.offeredResultSets.has(resultSet)) return null;
+
+    return resultSet;
   }
 
   private parseVersion(tradePathPrefix: string) {
