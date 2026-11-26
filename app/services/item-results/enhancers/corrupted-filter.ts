@@ -50,6 +50,11 @@ export default class CorruptedFilter extends Service implements ItemResultsEnhan
   // page-bridge) so the active option is pre-highlighted. Defaults to 'any' when unreadable.
   private currentStates: Record<string, CorruptedState> = {corrupted: 'any', twice_corrupted: 'any'};
   private cachedSlug: string | null = null;
+  // Set when a click changed the search in place: `currentStates` then holds our optimistic guess,
+  // not what the store says. The slug can't be trusted to notice — a search that renders no rows
+  // never reaches prepare(), and returning to the earlier query lands on the cached slug — so the
+  // next prepare() re-reads the store regardless.
+  private stateDirty = false;
   // Monotonic id to pair a bridge request with its reply.
   private bridgeSeq = 0;
 
@@ -58,8 +63,9 @@ export default class CorruptedFilter extends Service implements ItemResultsEnhan
   // by the time the rows render (they only pre-highlight the right option).
   async prepare() {
     const slug = this.tradeLocation.slug || null;
-    if (slug === this.cachedSlug) return; // same search — keep the known states
+    if (slug === this.cachedSlug && !this.stateDirty) return; // same search, untouched — keep the known states
     this.cachedSlug = slug;
+    this.stateDirty = false;
 
     const query = await this.readQuery();
     this.currentStates = {
@@ -131,7 +137,9 @@ export default class CorruptedFilter extends Service implements ItemResultsEnhan
       paint();
       group.classList.remove('bt-corrupted-filter-busy');
       this.flashMessages.alert(this.intl.t('item-results.corrupted-filter.error'));
+      return;
     }
+    this.stateDirty = true; // the search changed in place — re-read the store on the next render
   }
 
   // Ask the page-bridge (main world) to set a corruption misc-filter in the trade app's store and

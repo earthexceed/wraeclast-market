@@ -14,6 +14,7 @@ item-results:
     none-enabled: Enable at least one mod (checkbox) before applying.
     toggle: Show / hide the filter controls
     rate-limited: The trade site is rate-limiting requests. Wait ~60 seconds and try Apply again.
+    query-unavailable: Could not read the current search, so Apply was cancelled to keep it intact. Reload the page and try again.
   copy-item:
     button: PoB
     tooltip: Copy for Path of Building

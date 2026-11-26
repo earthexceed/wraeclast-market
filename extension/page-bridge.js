@@ -1,5 +1,5 @@
 // Runs in the PAGE's main world (manifest content_scripts world: "MAIN") so it can reach the
-// trade app's Vue store, which the extension's isolated content script cannot see. It answers
+// trade app's Vuex store, which the extension's isolated content script cannot see. It answers
 // these messages from the content script via window.postMessage:
 //   - 'get-query'     : hand back the current search query (read-only).
 //   - 'apply-stats'   : merge stat filters into the live search and click the trade site's own
@@ -13,8 +13,45 @@
 // could be rate-limited, blanking the results). If anything is missing it reports failure so the
 // content script falls back to the API path.
 (function () {
+  // The trade app's Vuex store, reached through its root element. The site moved from Vue 2 to
+  // Vue 3 in late 2026 (both /trade and /trade2): Vue 2 hung the root instance on the element as
+  // `__vue__`; Vue 3 exposes the app as `__vue_app__` instead, with the store on its global
+  // properties. The store's shape (`state.persistent`) is the same in both, so only the way in
+  // differs. Throws when neither is present — callers report failure so the content script can
+  // fall back.
   function getStore() {
-    return document.querySelector('#trade').__vue__.$store;
+    var root = document.querySelector('#trade');
+    if (root.__vue__) return root.__vue__.$store;
+    return root.__vue_app__.config.globalProperties.$store;
+  }
+
+  // On the Vue 3 site the address bar is a pure function of the store — the query itself, gzipped
+  // and base64url'd into the URL — and running a search never touches it. The site's own form
+  // keeps it current by calling the root component's save() after every edit, which marks the
+  // search dirty, persists the state and pushes the new URL. Writing to the store directly skips
+  // that, leaving the URL (so a reload, a bookmark, a shared link) on the previous search — so
+  // call it here too. The root component is the mounted root vnode's (`_vnode`, set by Vue 3's
+  // render). Best-effort: the search runs correctly without it, and Vue 2 had no such step (its
+  // URL came from the search response's id).
+  function syncUrl() {
+    try {
+      var vnode = document.querySelector('#trade')._vnode;
+      var proxy = vnode && vnode.component && vnode.component.proxy;
+      if (!proxy || typeof proxy.save !== 'function') return;
+      var saved = proxy.save(true);
+      if (saved && typeof saved.catch === 'function') saved.catch(function () {});
+    } catch (error) {
+      // URL sync is secondary to running the search — never let it block one.
+    }
+  }
+
+  // Re-run the search in place with the store as it now stands: the trade site's own Search
+  // button (one request, no reload), with the URL brought in line first.
+  function runSearch() {
+    var searchButton = document.querySelector('#trade .search-btn');
+    if (!searchButton) throw new Error('search button not found');
+    syncUrl();
+    searchButton.click();
   }
 
   function readQuery() {
@@ -85,9 +122,7 @@
 
     persistent.stats = stats;
 
-    var searchButton = document.querySelector('#trade .search-btn');
-    if (!searchButton) throw new Error('search button not found');
-    searchButton.click();
+    runSearch();
   }
 
   // Add (active) or remove (!active) a stat in the search's `not` group — the trade-site mechanic
@@ -133,9 +168,7 @@
 
     persistent.stats = stats;
 
-    var searchButton = document.querySelector('#trade .search-btn');
-    if (!searchButton) throw new Error('search button not found');
-    searchButton.click();
+    runSearch();
   }
 
   // Set a corruption misc-filter and re-run the search in place. `key` is the misc_filters id
@@ -158,9 +191,7 @@
 
     persistent.filters = filters;
 
-    var searchButton = document.querySelector('#trade .search-btn');
-    if (!searchButton) throw new Error('search button not found');
-    searchButton.click();
+    runSearch();
   }
 
   window.addEventListener('message', function (event) {

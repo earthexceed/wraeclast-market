@@ -61,6 +61,27 @@ const MAGNIFIER_ICON_PATH =
 // Instead we keep one "pending" entry and only honour it briefly after the Apply.
 const APPLIED_STORAGE_KEY = 'bt-applied-pending';
 const APPLIED_FRESH_MS = 20000;
+// The search form tags a stat that exists in several variants with its scope — "(Local)",
+// "(Global)", "(Shields)", "(Staves)", "(Maps)", "(Legacy)", "(Jewel)", "(Gold Piles)", … — which
+// the item's own mod line never shows ("+#% Chance to Block (Shields)" renders as "+24% Chance to
+// Block"). A scope tag is words only; a trailing parenthetical that carries a value ("(Tier 1)",
+// "(Difficulty #)") is part of the stat text itself and is left alone.
+const SCOPE_TAG_PATTERN = /\s*\([A-Za-z]+(?: [A-Za-z]+)*\)\s*$/;
+// Since its Vue 3 rewrite (late 2026) the trade site keeps no server-side search id: the URL slug
+// IS the query — JSON, gzipped, base64url'd — so it always starts with the gzip magic bytes.
+const GZIP_SLUG_PREFIX = 'H4sI';
+const HTTP_TOO_MANY_REQUESTS = 429;
+// Why the current search's query couldn't be resolved → the flash shown when Apply is cancelled.
+const LOOKUP_FAILURE_MESSAGES = {
+  'rate-limited': 'item-results.apply-stat-filter.rate-limited',
+  unavailable: 'item-results.apply-stat-filter.query-unavailable',
+};
+
+// TS 3.9's lib.dom predates the Compression Streams API (Chrome 80+).
+declare const DecompressionStream: new (format: 'gzip') => {
+  readable: ReadableStream<Uint8Array>;
+  writable: WritableStream<Uint8Array>;
+};
 
 interface InjectedControl {
   statId: string;
@@ -121,6 +142,60 @@ interface FormFilter {
   value: StatFilterValue;
 }
 
+// Outcome of resolving the current search's query for the navigation fallback: the query, or why
+// it couldn't be had. There is deliberately no "blank query" outcome for an existing search —
+// Apply cancels rather than run a search that silently lost the item name and the other filters.
+type QueryLookup = {query: TradeQuery} | {failure: keyof typeof LOOKUP_FAILURE_MESSAGES};
+
+// Strip the search form's scope tag from a stat template so it lines up with the item's mod text.
+export const stripScopeTag = (template: string): string => template.replace(SCOPE_TAG_PATTERN, '');
+
+// Turn a search-form stat template into a matcher for an item's mod line: drop the scope tag and
+// expand each `#` into a number — decimal-aware ("Leech 6.18% of …", crit chance, attack speed),
+// since an integer-only pattern left those mods unticked.
+//
+// A template that carried a scope tag is, once stripped, the item's WHOLE mod line, so its end is
+// pinned. Left open, "+#% Chance to Block (Shields)" would also match a longer sibling line such
+// as "+12% Chance to Block Spell Damage" — a mod the search never filtered on would be ticked and
+// the next Apply would add it. Untagged templates keep the open-ended match they always had.
+export const templateNeedle = (text: string): RegExp => {
+  const template = stripScopeTag(text);
+  const source = escapeRegex(template).replace(/#/g, '[\\+\\-]?\\d+(?:\\.\\d+)?');
+
+  return new RegExp(template === text ? source : `${source}\\s*$`, 'i');
+};
+
+// base64url → gzip → text.
+const unpackSlug = async (slug: string): Promise<string> => {
+  const binary = window.atob(slug.replace(/-/g, '+').replace(/_/g, '/'));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+
+  const packed = new Response(bytes).body as ReadableStream<Uint8Array>;
+  return new Response(packed.pipeThrough(new DecompressionStream('gzip'))).text();
+};
+
+// Accept a parsed JSON value as a search query (null when it isn't an object), making sure it has
+// the stat-group list mergeControls writes into.
+const toQuery = (parsed: unknown): TradeQuery | null => {
+  if (!parsed || typeof parsed !== 'object') return null;
+  const query = parsed as Partial<TradeQuery>;
+
+  return {...query, stats: Array.isArray(query.stats) ? query.stats : []};
+};
+
+// Read the search query straight out of a compressed-query URL slug — no request (the API's
+// GET /search/<league>/<slug> 404s for these slugs anyway). Resolves null for a classic search id
+// or anything else that doesn't unpack to a query object.
+export const decodeQuerySlug = async (slug: string): Promise<TradeQuery | null> => {
+  if (!slug.startsWith(GZIP_SLUG_PREFIX)) return null;
+  try {
+    return toQuery(JSON.parse(await unpackSlug(slug)));
+  } catch (_error) {
+    return null;
+  }
+};
+
 // Flatten a query's and-group into a {statId: value} map. Used to persist the FULL
 // applied search (pre-existing filters + the ones just enabled) for post-reload
 // pre-ticking — storing only the toggled controls misses filters the search already
@@ -161,6 +236,10 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     return this.tradeLocation.version === '2' ? '/trade2/search/poe2' : '/trade/search';
   }
 
+  private get encodedLeague(): string {
+    return encodeURIComponent(poe2LeagueName(this.tradeLocation.league || ''));
+  }
+
   // Active filters in the current search, keyed by stat id — used to pre-fill the
   // inputs and pre-check the enable box for mods already being filtered.
   activeFilters: Record<string, StatFilterValue> = {};
@@ -175,6 +254,11 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
   private notFormFilters: FormFilter[] = [];
 
   private cachedSlug: string | null = null;
+  // Set when we changed the search in place (Apply / Not) — the state cached for `cachedSlug` no
+  // longer describes it, whatever the URL says. The slug alone can't tell: a search that renders
+  // no rows never reaches prepare(), and going back to the earlier query lands on the very slug
+  // that is cached. The next prepare() therefore re-reads the form regardless.
+  private stateDirty = false;
   // Whether the current search's active filters are already known (restored from our own
   // recent Apply via sessionStorage). All other pre-checking comes from the network-free
   // form matcher (buildFormFilters / backfillFromForm).
@@ -189,9 +273,10 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
   // only trade2 request we make is the GET+POST inside handleApply, on explicit user action.
   prepare() {
     const slug = this.tradeLocation.slug || null;
-    if (slug === this.cachedSlug) return; // same search — keep state
+    if (slug === this.cachedSlug && !this.stateDirty) return; // same search, untouched — keep state
 
     this.cachedSlug = slug;
+    this.stateDirty = false;
 
     // Read the active stat filters straight from the search form (network-free) so we
     // can pre-tick matching mods on render — covers a plain top-bar Search.
@@ -237,32 +322,21 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
       if (!Number.isNaN(min)) value.min = min;
       if (!Number.isNaN(max)) value.max = max;
 
-      // Local/global stats carry a "(Local)"/"(Global)" scope suffix in the search FORM template
-      // ("# to Armour (Local)") that the item's mod display text ("+262 to Armour") doesn't have, so
-      // strip it before building the needle — otherwise those mods never pre-tick after an Apply.
-      const template = filter.text.replace(/\s*\((?:Local|Global)\)\s*$/i, '');
-      // The `#` placeholder must match DECIMAL values too (e.g. "Leech 6.18% of …", crit chance,
-      // attack speed) — an integer-only pattern left those mods un-ticked.
-      return {
-        namespace: filter.namespace,
-        needle: new RegExp(escapeRegex(template).replace(/#/g, '[\\+\\-]?\\d+(?:\\.\\d+)?'), 'i'),
-        value,
-      };
+      // Stats with several variants carry a scope tag in the search FORM template ("# to Armour
+      // (Local)", "+#% Chance to Block (Shields)") that the item's mod display text ("+262 to
+      // Armour") doesn't have; templateNeedle strips it. Otherwise those mods never pre-tick — and
+      // an unticked mod is one Apply REMOVES from the search.
+      return {namespace: filter.namespace, needle: templateNeedle(filter.text), value};
     });
   }
 
   // The search's excluded ("Not") stats as needle matchers, so the per-mod Not toggle pre-marks any
-  // mod the current search already excludes. Presence-based, so no min/max — same needle expansion
-  // as buildFormFilters (strip the (Local)/(Global) suffix, `#` → decimal-aware number).
+  // mod the current search already excludes. Presence-based, so no min/max — same needle as
+  // buildFormFilters.
   private buildNotFormFilters(): FormFilter[] {
-    return this.searchPanel.getNotStatFilters().map((filter) => {
-      const template = filter.text.replace(/\s*\((?:Local|Global)\)\s*$/i, '');
-      return {
-        namespace: filter.namespace,
-        needle: new RegExp(escapeRegex(template).replace(/#/g, '[\\+\\-]?\\d+(?:\\.\\d+)?'), 'i'),
-        value: {},
-      };
-    });
+    return this.searchPanel
+      .getNotStatFilters()
+      .map((filter) => ({namespace: filter.namespace, needle: templateNeedle(filter.text), value: {}}));
   }
 
   // Pre-tick + pre-fill a control from the search form's active filters (network-free):
@@ -627,11 +701,11 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     // applying actually removes that filter (otherwise it lingers in the search and re-ticks).
     const removeIds = controls.filter((control) => !control.enabledInput.checked).map((control) => control.statId);
     if (await this.applyInPlace(filters, removeIds)) {
-      // No reload happens, so sync the active filters in-memory; the re-rendered results then
-      // pre-tick exactly the mods this search now filters on (and not the removed ones).
-      enabled.forEach((control) => (this.activeFilters[control.statId] = this.controlValue(control)));
-      removeIds.forEach((id) => delete this.activeFilters[id]);
-      this.activeFiltersFetched = true;
+      // No reload happens. The trade site's form now carries the new filters (it renders from the
+      // store we just wrote), so have the next prepare() re-read it: the re-rendered results then
+      // pre-tick exactly what this search filters on. We don't keep our own copy of what was
+      // applied — it would outlive the search if that one came back empty.
+      this.stateDirty = true;
       return true;
     }
 
@@ -673,7 +747,9 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     if (!ok) {
       this.setNot(control, !active);
       this.flashMessages.alert(this.intl.t('item-results.apply-stat-filter.not-error'));
+      return;
     }
+    this.stateDirty = true; // the search changed in place — re-read the form on the next render
   }
 
   // Reflect the Not state on a control. Turning it on also clears the include filter on the same mod
@@ -712,14 +788,17 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
   }
 
   private async applyViaNavigation(enabled: InjectedControl[], removeIds: string[]): Promise<boolean> {
-    const encodedLeague = encodeURIComponent(poe2LeagueName(this.tradeLocation.league || ''));
+    const encodedLeague = this.encodedLeague;
 
-    const query = await this.loadQuery();
-    if (query === null) {
-      // Rate-limited fetching the current query — abort before POSTing a stale/merge-less one.
-      this.flashMessages.alert(this.intl.t('item-results.apply-stat-filter.rate-limited'));
+    const lookup = await this.loadQuery();
+    if ('failure' in lookup) {
+      // The current search couldn't be read (rate-limited, or not available at all). Cancel rather
+      // than POST the ticked mods on their own: that search would silently lose the item name,
+      // type and every other filter — the results turn into unrelated items.
+      this.flashMessages.alert(this.intl.t(LOOKUP_FAILURE_MESSAGES[lookup.failure]));
       return false;
     }
+    const query = lookup.query;
     this.mergeControls(query, enabled);
     // Drop the unticked stats from the and-group too, so they don't carry into the new search.
     if (removeIds.length) {
@@ -736,7 +815,7 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
         credentials: 'include',
         body: JSON.stringify({query, sort: {price: 'asc'}}),
       });
-      if (response.status === 429) rateLimited = true;
+      if (response.status === HTTP_TOO_MANY_REQUESTS) rateLimited = true;
       else if (response.ok) searchId = ((await response.json()) as {id?: string}).id || null;
     } catch (_error) {
       searchId = null;
@@ -813,33 +892,44 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     return query;
   }
 
-  // GET the current search's query from the API — the fallback for when the page-bridge can't
-  // provide it. Returns the query to merge into, a fresh empty query when there is no saved
-  // search / the fetch fails, or null when the trade site rate-limits it (429).
-  private async fetchQuery(slug: string | null): Promise<TradeQuery | null> {
-    const fresh = (): TradeQuery => ({status: {option: 'online'}, stats: [{type: 'and', filters: []}]});
-    if (!slug) return fresh();
+  // Resolve the current search's query from its URL slug — the fallback for when the page-bridge
+  // can't provide it. No slug means there is no search yet, so start from an empty query. A
+  // compressed-query slug (the Vue 3 site) decodes locally with no request; a classic search id is
+  // fetched from the API. Anything else is a failure — never an empty query: merging Apply's mods
+  // into a blank one searched for every item carrying them, dropping the item name and the rest.
+  private async fetchQuery(slug: string | null): Promise<QueryLookup> {
+    if (!slug) return {query: {status: {option: 'online'}, stats: [{type: 'and', filters: []}]}};
+
+    const decoded = await decodeQuerySlug(slug);
+    if (decoded) return {query: decoded};
+
+    return this.fetchStoredQuery(slug);
+  }
+
+  // GET a search stored server-side under a classic id (the pre-Vue-3 site).
+  private async fetchStoredQuery(slug: string): Promise<QueryLookup> {
     try {
-      const encodedLeague = encodeURIComponent(poe2LeagueName(this.tradeLocation.league || ''));
-      const response = await window.fetch(`${this.searchApiBase}/${encodedLeague}/${slug}`, {credentials: 'include'});
-      if (response.status === 429) return null;
-      if (response.ok) {
-        const current = ((await response.json()) as {query?: TradeQuery}).query;
-        if (current && Array.isArray(current.stats)) return current;
-      }
+      const url = `${this.searchApiBase}/${this.encodedLeague}/${slug}`;
+      const response = await window.fetch(url, {credentials: 'include'});
+      if (response.status === HTTP_TOO_MANY_REQUESTS) return {failure: 'rate-limited'};
+
+      const current = response.ok ? toQuery(((await response.json()) as {query?: unknown}).query) : null;
+      if (current) return {query: current};
     } catch (_error) {
-      // network error — fall through to a fresh query
+      // network error / malformed body — reported as unavailable below
     }
-    return fresh();
+    return {failure: 'unavailable'};
   }
 
   // Resolve the current search query to merge Apply's filters into. Prefer the in-page query
-  // (via the bridge — no network); fall back to the API GET only when that fails. Clones the
-  // result so mergeControls never mutates the source. Null only on a rate-limited fallback.
-  private async loadQuery(): Promise<TradeQuery | null> {
-    const query = (await this.readStoreQuery()) || (await this.fetchQuery(this.tradeLocation.slug));
-    if (query === null) return null;
-    return JSON.parse(JSON.stringify(query)) as TradeQuery;
+  // (via the bridge — no network); fall back to the URL slug only when that fails. Clones the
+  // result so mergeControls never mutates the source.
+  private async loadQuery(): Promise<QueryLookup> {
+    const stored = await this.readStoreQuery();
+    const lookup: QueryLookup = stored ? {query: stored} : await this.fetchQuery(this.tradeLocation.slug);
+    if ('failure' in lookup) return lookup;
+
+    return {query: JSON.parse(JSON.stringify(lookup.query)) as TradeQuery};
   }
 
   private mergeControls(query: TradeQuery, controls: InjectedControl[]) {
