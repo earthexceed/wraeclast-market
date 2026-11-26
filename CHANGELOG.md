@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 > controls into the trade site, so running them together overlaps and duplicates everything. Keep
 > only one enabled.
 
-## [Unreleased]
+## [2.7.1] — Fix for the rebuilt trade site & charm slot colours
 
 ### Added
 
@@ -16,6 +16,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   one slot red, two orange, three green, so the number reads at a glance while scrolling. It only
   recolours the existing line, so nothing moves and the PoB/CoE copies are unchanged. Toggle it in
   the About panel.
+
+### Fixed
+
+- **Apply no longer loses the item you searched for** — the trade site was rebuilt on Vue 3 (both
+  PoE1 and PoE2), which cut the toolkit off from the site's live search. Apply then fell back to a
+  path that could not read the search either and ran one with only the ticked mods: the item name,
+  type, price and every other filter were gone, so a search for one unique turned into unrelated
+  items. Apply, the **Corrupted** quick-filter and the per-mod **Ø** button drive the new site
+  in place again, and the address bar now follows the search they run.
+- **Apply cancels instead of guessing** — if the current search ever can't be read, Apply now stops
+  with a message rather than searching with a blank query. The new site's URLs (which hold the
+  whole search) are read directly, with no extra request.
+- **Mods with a scope tag pre-tick** — a filter the search form lists with a tag such as
+  "(Shields)", "(Staves)" or "(Jewel)" (e.g. "+#% Chance to Block (Shields)") was never ticked on
+  the item, so the next Apply quietly removed it from the search.
+- **A tagged filter no longer ticks a look-alike mod** — a "(Local)" filter such as "Adds # to #
+  Fire Damage (Local)" also ticked a longer line that starts the same way ("Adds 30 to 55 Fire
+  Damage to Spells"), and the next Apply added that mod to the search. Tagged filters now match
+  the whole mod line.
+- **Ticks no longer go stale after an empty search** — when an Apply, a **Ø** or a Corrupted click
+  returned no results, the controls could keep showing that failed attempt after you went back to
+  the previous search. They are re-read from the live search after every in-place change.
+- **Search history lists your searches again** — on the rebuilt site the History tab wrote an entry
+  for every edit of the search form (and a blank one each time the page opened) instead of one per
+  search, so real searches were pushed out of the list, and each entry printed a long unreadable
+  code under its title. It now adds an entry when a search actually runs — bulk exchange and
+  searches with no results included — and shows just the search type and league.
 
 ## [2.7.0] — Enter to Apply & a cleaner PoB copy
 

@@ -37,6 +37,8 @@ FEATURES
 
 • Mageblood Legacy effects (PoE 2) — a Mageblood's card only prints "Legacy of X"; hover a Legacy to see what it actually does, with the "increased effect per duplicate" maths worked out (base → +N% increased effect → final, applied to every Legacy), matching Path of Building. Duplicated Legacies are highlighted green.
 
+• Charm slot colours (PoE 2) — a belt's "Has N Charm Slots" line is coloured by the count (one red, two orange, three green), so you can pick out the good belts at a glance while scrolling.
+
 • Equivalent pricing — see each listing's price converted via poe.ninja's currency-exchange rates, right on the results (PoE 1 prices shown in Divine and Chaos).
 
 • Highlight searched mods — instantly spot the mods you searched for on each result.

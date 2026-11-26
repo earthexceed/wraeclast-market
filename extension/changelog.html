@@ -45,7 +45,7 @@
     <img class="logo" src="logo.png" alt="Wraeclast Market logo">
     <h1>WRAECLAST MARKET</h1>
     <div class="sub">What's New</div>
-    <span class="ver">v2.7.0 · Path of Exile 1 &amp; 2</span>
+    <span class="ver">v2.7.1 · Path of Exile 1 &amp; 2</span>
   </header>
 
   <p class="intro">Thanks for updating! Here's what's new — and everything this tool adds to the Path of Exile trade site.</p>
@@ -53,6 +53,16 @@
   <div class="notice" role="note">
     <span class="icon" aria-hidden="true">⚠️</span>
     <p><strong>Also have the original Better Trading (or another fork of it) installed? Disable it first.</strong> Wraeclast Market is built on the same code, so both extensions add the same panels, buttons and filter controls to the trade site and end up overlapping and duplicating each other. Keep only one of them enabled — turn the other off at <span class="hint">chrome://extensions</span>.</p>
+  </div>
+
+  <div class="card">
+    <h2>Works with the rebuilt trade site <span class="new">FIXED</span></h2>
+    <p>Path of Exile's trade site was rebuilt under the hood (PoE 1 and PoE 2 alike), which cut the toolkit off from your live search. <strong>Apply</strong> then replaced it with one that had lost the <strong>item name</strong>, type and price — a search for one unique turned into unrelated items — and the <strong>Corrupted</strong> toggle and the <strong>Ø</strong> button stopped working. All three drive the new site <strong>in place</strong> again, and the address bar now follows the search they run, so a reload, a bookmark or a shared link stays on what you see. If the current search ever can't be read, Apply <strong>stops with a message</strong> instead of searching without your item.</p>
+  </div>
+
+  <div class="card">
+    <h2>Charm slots at a glance <span class="new">NEW</span></h2>
+    <p>A belt's <strong>"Has N Charm Slots"</strong> line is coloured by the count — <span style="color:#ff5b52;font-weight:bold">1 red</span>, <span style="color:#ef9f43;font-weight:bold">2 orange</span>, <span style="color:#6cc46c;font-weight:bold">3 green</span> — so the number reads at a glance while you scroll a page of belts (PoE 2). It only recolours the line that is already there: nothing moves, and the PoB / CoE copies are unchanged. Toggle it in the About panel.</p>
   </div>
 
   <div class="card">
@@ -85,6 +95,8 @@
   <div class="card">
     <h2>Fixes</h2>
     <ul>
+      <li><strong>Search history</strong> lists the searches you ran again — on the rebuilt trade site the History tab logged every edit of the search form (plus a blank entry each time the page opened) and printed a long unreadable code under each entry. It now adds one entry per search that actually runs, and shows just the search type and league.</li>
+      <li><strong>Filters with a scope tag stay in your search</strong> — a filter the search form lists with a tag such as "(Shields)", "(Staves)" or "(Jewel)" (e.g. "+#% Chance to Block (Shields)") is now pre-ticked on the item. It used to sit unticked, so the next Apply quietly removed it.</li>
       <li><strong>Copy for PoB</strong> no longer pastes search-only lines — pseudo totals ("+84 total maximum Mana") and the stat block the site prints under an <strong>"Allocates …"</strong> notable are left out, so Path of Building doesn't count those stats twice.</li>
       <li><strong>Copy buttons</strong> now appear on items with no filterable mods (e.g. a Megalomaniac jewel whose only lines are "Allocates …") — they sit in the usual bottom-left spot.</li>
       <li><strong>Roll quality %</strong> accounts for catalyst quality — a 40%-quality ring's boosted values no longer read as impossible over-rolls.</li>
