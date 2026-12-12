@@ -10,6 +10,7 @@ import FlashMessages from 'ember-cli-flash/services/flash-messages';
 
 // Utilities
 import {CorruptionKind, findCorruption} from 'better-trading/utilities/corruption';
+import {BRIDGE_REFUSAL_MESSAGES, BridgeRefusal, toBridgeRefusal} from 'better-trading/utilities/bridge-refusal';
 
 // "Corrupted" and "Twice Corrupted" are search-wide "Miscellaneous" filters, not per-item ones:
 // in the trade query they live at `filters.misc_filters.filters.<key> = {option: "true" | "false"}`
@@ -57,6 +58,9 @@ export default class CorruptedFilter extends Service implements ItemResultsEnhan
   private stateDirty = false;
   // Monotonic id to pair a bridge request with its reply.
   private bridgeSeq = 0;
+  // Why the page-bridge turned down the last click, when the trade app was there but could not
+  // search (see bridge-refusal.ts). Null when it went through, or failed outright.
+  private bridgeRefusal: BridgeRefusal | null = null;
 
   // The render path is network-free: the only trade request is the in-place search fired on an
   // explicit click. prepare() is awaited before the enhance pass, so the current states are known
@@ -131,12 +135,17 @@ export default class CorruptedFilter extends Service implements ItemResultsEnhan
     this.currentStates[kind.filterKey] = value;
     paint();
 
+    this.bridgeRefusal = null;
     const ok = await this.applyViaBridge(kind.filterKey, value === 'any' ? null : value);
     if (!ok) {
       this.currentStates[kind.filterKey] = previous;
       paint();
       group.classList.remove('bt-corrupted-filter-busy');
-      this.flashMessages.alert(this.intl.t('item-results.corrupted-filter.error'));
+      // A search that is still running (or a live one) gets its own, truthful message.
+      const message = this.bridgeRefusal
+        ? BRIDGE_REFUSAL_MESSAGES[this.bridgeRefusal]
+        : 'item-results.corrupted-filter.error';
+      this.flashMessages.alert(this.intl.t(message));
       return;
     }
     this.stateDirty = true; // the search changed in place — re-read the store on the next render
@@ -149,11 +158,12 @@ export default class CorruptedFilter extends Service implements ItemResultsEnhan
     return new Promise((resolve) => {
       const requestId = `bt-corrupted-${++this.bridgeSeq}`;
       const onMessage = (event: MessageEvent) => {
-        const data = event.data as {__btBridge?: string; requestId?: string; ok?: boolean} | null;
+        const data = event.data as {__btBridge?: string; requestId?: string; ok?: boolean; reason?: unknown} | null;
         if (event.source !== window || !data || data.__btBridge !== 'corrupted-done' || data.requestId !== requestId)
           return;
         window.clearTimeout(timer);
         window.removeEventListener('message', onMessage);
+        this.bridgeRefusal = toBridgeRefusal(data.reason); // only a failed reply carries one
         resolve(Boolean(data.ok));
       };
       const timer = window.setTimeout(() => {

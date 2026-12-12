@@ -27,6 +27,10 @@ const INJECTED_CONTROL_SELECTOR = [
 // to justify it.
 const INJECTED_MARKER_CLASSES = ['bt-has-stat-filter', 'bt-applied-pending'];
 
+// The item's icon box. The legacy site marks it with both classes; the PoE2 website dropped
+// `.itemRendered` (its box is `.newItemContainer.itemPlaced`), which left nothing to pin.
+const RENDERED_ITEM_SELECTOR = '.itemRendered, .newItemContainer';
+
 export default class Pinnable extends Service implements ItemResultsEnhancerService {
   @service('item-results')
   itemResults: ItemResults;
@@ -114,7 +118,7 @@ export default class Pinnable extends Service implements ItemResultsEnhancerServ
 
   private createPinnedItem(id: string, result: HTMLElement): ItemResultsPinnedItem | null {
     const detailsElement = result.querySelector('.middle') as HTMLElement;
-    const renderedItemElement = result.querySelector('.itemRendered') as HTMLElement;
+    const renderedItemElement = result.querySelector(RENDERED_ITEM_SELECTOR) as HTMLElement;
     const pricingElement = result.querySelector('.details .price') as HTMLElement;
 
     if (!detailsElement || !renderedItemElement || !pricingElement) return null;
@@ -188,7 +192,7 @@ export default class Pinnable extends Service implements ItemResultsEnhancerServ
       if (prefersReducedMotion) return;
 
       const iconImage = itemElement.querySelector<HTMLImageElement>('.icon img');
-      const sourceElement = iconImage || itemElement.querySelector<HTMLElement>('.itemRendered');
+      const sourceElement = iconImage || itemElement.querySelector<HTMLElement>(RENDERED_ITEM_SELECTOR);
       const target = this.findFlyTarget();
       if (!sourceElement || !target) return;
 

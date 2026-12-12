@@ -15,6 +15,9 @@ item-results:
     toggle: Show / hide the filter controls
     rate-limited: The trade site is rate-limiting requests. Wait ~60 seconds and try Apply again.
     query-unavailable: Could not read the current search, so Apply was cancelled to keep it intact. Reload the page and try again.
+  in-place-search:
+    busy: The trade site is still busy with its last search. Try again in a moment.
+    live: A live search is running. Stop it before changing the search.
   copy-item:
     button: PoB
     tooltip: Copy for Path of Building

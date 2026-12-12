@@ -11,6 +11,7 @@ import ApplyStatFilter, {
   normalizeStatId,
   normalizeNamespace,
   decodeQuerySlug,
+  encodeQuerySlug,
   stripScopeTag,
   templateNeedle,
 } from 'better-trading/services/item-results/enhancers/apply-stat-filter';
@@ -119,6 +120,10 @@ describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter | prepare 
 
   const armourRow = (min: string) => ({namespace: 'explicit', text: '#% increased Armour (Local)', min, max: ''});
   const newControl = () => ({statId: 'explicit.stat_1062208444', ...(service as any).renderControl(true, '', '')});
+  // On the legacy site prepare() has nothing to wait for and is done when it returns, as it always
+  // was (only the PoE2 website's reads the trade app's state, which takes a moment). Every test
+  // here leans on that, so it is checked each time.
+  const prepareNow = () => expect(service.prepare()).to.equal(undefined);
 
   beforeEach(function () {
     service = this.owner.lookup('service:item-results/enhancers/apply-stat-filter');
@@ -127,7 +132,7 @@ describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter | prepare 
     formRows = [armourRow('240')];
     notRows = [];
     service.searchPanel = {getActiveStatFilters: () => formRows, getNotStatFilters: () => notRows} as any;
-    service.prepare();
+    prepareNow();
   });
 
   afterEach(() => reset());
@@ -135,7 +140,7 @@ describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter | prepare 
   it('keeps what it read while the search is untouched and the slug is the same', () => {
     formRows = [armourRow('230')];
 
-    service.prepare();
+    prepareNow();
 
     expect((service as any).formFilters[0].value).to.deep.equal({min: 240});
   });
@@ -148,7 +153,7 @@ describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter | prepare 
     formRows = [armourRow('230')]; // the trade site's form now shows what Apply wrote to the store
 
     const applied = await (service as any).handleApply([control]);
-    service.prepare();
+    prepareNow();
 
     expect(applied).to.equal(true);
     expect((service as any).formFilters[0].value).to.deep.equal({min: 230});
@@ -161,7 +166,7 @@ describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter | prepare 
     notRows = [{namespace: 'explicit', text: '#% increased Armour (Local)'}];
 
     await (service as any).handleNotToggle(newControl());
-    service.prepare();
+    prepareNow();
 
     expect((service as any).notFormFilters).to.have.length(1);
   });
@@ -172,7 +177,7 @@ describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter | prepare 
     notRows = [{namespace: 'explicit', text: '#% increased Armour (Local)'}];
 
     await (service as any).handleNotToggle(newControl());
-    service.prepare();
+    prepareNow();
 
     expect((service as any).notFormFilters).to.have.length(0);
   });
@@ -307,6 +312,433 @@ describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter | navigati
     // the unticked stat is dropped, the rest of the and-group survives
     expect(posted.stats[0].filters).to.deep.equal([{id: 'explicit.stat_1062208444', value: {min: 240}}]);
     expect(window.location.href).to.include('/trade/search/Covens/next-search');
+  });
+});
+
+describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter | encodeQuerySlug', () => {
+  it('packs a query into a slug that unpacks to the same query', async () => {
+    const query = {
+      status: {option: 'securable'},
+      name: 'Dawnbreaker',
+      term: 'ดาบ', // not only ASCII
+      stats: [{type: 'and', filters: [{id: 'explicit.stat_1062208444', value: {min: 240}}]}],
+    };
+
+    const slug = await encodeQuerySlug(query);
+
+    expect(slug).to.match(/^H4sI[A-Za-z0-9_-]+$/); // the gzip magic bytes, base64url, no padding
+    expect(await decodeQuerySlug(slug as string)).to.deep.equal(query);
+  });
+
+  it('gives back a real slug of the trade site unchanged in content', async () => {
+    const original = await decodeQuerySlug(DAWNBREAKER_SLUG);
+
+    const repacked = await encodeQuerySlug(original as object);
+
+    expect(await decodeQuerySlug(repacked as string)).to.deep.equal(original);
+  });
+});
+
+// What the page-bridge would answer. There is no bridge in the test page (and the window the
+// services see here is a mock, which no real message event names as its source), so the calls
+// that talk to it are replaced.
+const refuseInPlace = (service: ApplyStatFilter, method: 'applyInPlace' | 'applyNot', reason: string | null) => {
+  // eslint-disable-next-line @typescript-eslint/require-await
+  (service as any)[method] = async () => {
+    (service as any).bridgeRefusal = reason;
+
+    return false;
+  };
+};
+
+const BUSY_MESSAGE = 'item-results.in-place-search.busy';
+const LIVE_MESSAGE = 'item-results.in-place-search.live';
+
+describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter | bridge refusals', () => {
+  setupTest();
+
+  let service: ApplyStatFilter;
+  let alertSpy: sinon.SinonSpy;
+  let fetchStub: sinon.SinonStub;
+
+  const newControl = () => ({statId: 'explicit.stat_1062208444', ...(service as any).renderControl(true, '', '')});
+
+  beforeEach(function () {
+    service = this.owner.lookup('service:item-results/enhancers/apply-stat-filter');
+    service.intl = {t: (key: string) => key} as any;
+    alertSpy = sinon.spy();
+    service.flashMessages = {alert: alertSpy} as any;
+    fetchStub = sinon.stub();
+    window.fetch = fetchStub;
+    window.location.pathname = `/trade/search/Covens/${DAWNBREAKER_SLUG}`;
+  });
+
+  afterEach(() => reset());
+
+  it('says the trade site is busy, and does not fall back to a search of its own', async () => {
+    refuseInPlace(service, 'applyInPlace', 'busy');
+    const control = newControl();
+    control.enabledInput.checked = true;
+
+    const applied = await (service as any).handleApply([control]);
+
+    expect(applied).to.equal(false);
+    expect(fetchStub).to.not.have.been.called;
+    expect(alertSpy).to.have.been.calledOnceWith(BUSY_MESSAGE);
+    expect(window.location.pathname).to.equal(`/trade/search/Covens/${DAWNBREAKER_SLUG}`);
+  });
+
+  it('says a live search is running', async () => {
+    refuseInPlace(service, 'applyInPlace', 'live');
+    const control = newControl();
+    control.enabledInput.checked = true;
+
+    const applied = await (service as any).handleApply([control]);
+
+    expect(applied).to.equal(false);
+    expect(fetchStub).to.not.have.been.called;
+    expect(alertSpy).to.have.been.calledOnceWith(LIVE_MESSAGE);
+  });
+
+  it('gives the Not toggle the same answer, and puts it back', async () => {
+    refuseInPlace(service, 'applyNot', 'busy');
+    const control = newControl();
+
+    await (service as any).handleNotToggle(control);
+
+    expect(control.notButton.classList.contains('bt-is-not')).to.equal(false);
+    expect(alertSpy).to.have.been.calledOnceWith(BUSY_MESSAGE);
+  });
+
+  // A mod the search requires, as the row shows it: ticked, with its bound.
+  const requiredControl = () => {
+    const control = {...(service as any).renderControl(true, '80', ''), statId: 'explicit.stat_3299347043'};
+    control.enabledInput.checked = true;
+    control.wrapper.classList.add('bt-is-enabled');
+    control.inSearch = true;
+
+    return control;
+  };
+
+  it('leaves a ticked mod exactly as it was when the Not toggle is refused', async () => {
+    refuseInPlace(service, 'applyNot', 'live');
+    const applyInPlace = sinon.stub(service as any, 'applyInPlace').resolves(true);
+    const control = requiredControl();
+
+    await (service as any).handleNotToggle(control);
+
+    expect(control.notButton.classList.contains('bt-is-not')).to.equal(false);
+    expect(control.wrapper.classList.contains('bt-is-not')).to.equal(false);
+    expect(control.enabledInput.checked).to.equal(true);
+    expect(control.wrapper.classList.contains('bt-is-enabled')).to.equal(true);
+    expect(control.minInput.value).to.equal('80');
+    expect(alertSpy).to.have.been.calledOnceWith(LIVE_MESSAGE);
+
+    // ...so the next Apply of the row keeps the filter the search still requires.
+    const other = newControl();
+    other.enabledInput.checked = true;
+    await (service as any).handleApply([control, other]);
+
+    const [filters, removeIds] = applyInPlace.firstCall.args;
+    expect(filters.map((filter: {id: string}) => filter.id)).to.include('explicit.stat_3299347043');
+    expect(removeIds).to.deep.equal([]);
+  });
+
+  it('keeps what was typed when taking a mod back out of the Not group is refused', async () => {
+    refuseInPlace(service, 'applyNot', 'busy');
+    const control = {...(service as any).renderControl(true, '', ''), statId: 'explicit.stat_3299347043'};
+    (service as any).setNot(control, true); // the search excludes it
+    control.minInput.value = '55'; // typed since
+
+    await (service as any).handleNotToggle(control);
+
+    expect(control.notButton.classList.contains('bt-is-not')).to.equal(true);
+    expect(control.minInput.value).to.equal('55');
+  });
+
+  it('unticks the mod once the search really excludes it', async () => {
+    sinon.stub(service as any, 'applyNot').resolves(true);
+    const control = requiredControl();
+
+    await (service as any).handleNotToggle(control);
+
+    expect(control.notButton.classList.contains('bt-is-not')).to.equal(true);
+    expect(control.enabledInput.checked).to.equal(false);
+    expect(control.wrapper.classList.contains('bt-is-enabled')).to.equal(false);
+    expect(control.minInput.value).to.equal('');
+    expect(control.inSearch).to.equal(false);
+  });
+
+  it('keeps the Not toggle\'s own message for a bridge that failed outright', async () => {
+    refuseInPlace(service, 'applyNot', null);
+
+    await (service as any).handleNotToggle(newControl());
+
+    expect(alertSpy).to.have.been.calledOnceWith('item-results.apply-stat-filter.not-error');
+  });
+
+  it('still falls back when the bridge fails without a reason', async () => {
+    refuseInPlace(service, 'applyInPlace', null);
+    const fallback = sinon.stub(service as any, 'applyViaNavigation').resolves(true);
+    const control = newControl();
+    control.enabledInput.checked = true;
+
+    const applied = await (service as any).handleApply([control]);
+
+    expect(applied).to.equal(true);
+    expect(fallback).to.have.been.calledOnce;
+    expect(alertSpy).to.not.have.been.called;
+  });
+
+  it('only removes an unticked mod the search is known to filter on', async () => {
+    const applyInPlace = sinon.stub(service as any, 'applyInPlace').resolves(true);
+    const ticked = newControl();
+    ticked.enabledInput.checked = true;
+    const neverTicked = {...newControl(), statId: 'explicit.stat_1'};
+    const unticked = {...newControl(), statId: 'explicit.stat_2', inSearch: true}; // pre-ticked, then unticked
+
+    await (service as any).handleApply([ticked, neverTicked, unticked]);
+
+    const [filters, removeIds] = applyInPlace.firstCall.args;
+    expect(filters.map((filter: {id: string}) => filter.id)).to.deep.equal(['explicit.stat_1062208444']);
+    expect(removeIds).to.deep.equal(['explicit.stat_2']);
+    // What Apply left ticked is in the search now; the rest is out of it.
+    expect([ticked.inSearch, neverTicked.inSearch, unticked.inSearch]).to.deep.equal([true, false, false]);
+  });
+});
+
+// pathofexile2.com/trade. The trade API of that host is not the extension's to call (it needs the
+// site's own session token), so nothing here may fetch — the fallback opens the address of the new
+// search and lets the site load it.
+describe('Unit | Services | ItemResults | Enhancers | ApplyStatFilter | on the PoE2 website', () => {
+  setupTest();
+
+  const SITE = 'https://pathofexile2.com';
+
+  let service: ApplyStatFilter;
+  let alertSpy: sinon.SinonSpy;
+  let fetchStub: sinon.SinonStub;
+
+  const control = (statId: string, min: string, checked = true) => {
+    const rendered = (service as any).renderControl(true, min, '');
+    rendered.enabledInput.checked = checked;
+
+    return {statId, ...rendered};
+  };
+  const currentQuery = async () => decodeQuerySlug(window.location.pathname.split('/').pop() as string) as Promise<any>;
+
+  beforeEach(function () {
+    service = this.owner.lookup('service:item-results/enhancers/apply-stat-filter');
+    service.intl = {t: (key: string) => key} as any;
+    alertSpy = sinon.spy();
+    service.flashMessages = {alert: alertSpy} as any;
+    fetchStub = sinon.stub();
+    window.fetch = fetchStub;
+    window.sessionStorage.removeItem('bt-applied-pending');
+    // The in-place path is not there: every Apply below takes the fallback.
+    refuseInPlace(service, 'applyInPlace', null);
+  });
+
+  afterEach(() => {
+    window.sessionStorage.removeItem('bt-applied-pending');
+    reset();
+  });
+
+  it('falls back by opening the address of the new search — no request', async () => {
+    window.location.href = `${SITE}/th/trade/search/poe2/Fate%20of%20the%20Vaal/${DAWNBREAKER_SLUG}`;
+    const added = control('explicit.stat_587431675', '12');
+    const unticked = {...control('explicit.stat_4253454700', '', false), inSearch: true};
+
+    const applied = await (service as any).handleApply([added, unticked]);
+
+    expect(applied).to.equal(true);
+    expect(fetchStub).to.not.have.been.called;
+    expect(alertSpy).to.not.have.been.called;
+    // Same host, locale, realm and league; only the search changed.
+    expect(window.location.origin).to.equal(SITE);
+    expect(window.location.pathname).to.match(/^\/th\/trade\/search\/poe2\/Fate%20of%20the%20Vaal\/H4sI[A-Za-z0-9_-]+$/);
+    const query = await currentQuery();
+    expect(query.name).to.equal('Dawnbreaker');
+    expect(query.type).to.equal('Colossal Tower Shield');
+    expect(query.status).to.deep.equal({option: 'securable'});
+    expect(query.filters.trade_filters.filters.price).to.deep.equal({max: 5});
+    expect(query.stats[0].filters).to.deep.equal([
+      {id: 'explicit.stat_1062208444', value: {min: 240}},
+      {id: 'explicit.stat_587431675', value: {min: 12}},
+    ]);
+  });
+
+  it('never posts a search or fetches one, whichever way the fallback is entered', async () => {
+    window.location.href = `${SITE}/trade/search/poe2/Standard/${DAWNBREAKER_SLUG}`;
+
+    await (service as any).applyViaNavigation([control('explicit.stat_587431675', '12')], []);
+    const lookup = await (service as any).fetchQuery('Kzn5MmlT5');
+
+    expect(fetchStub).to.not.have.been.called;
+    expect(lookup).to.deep.equal({failure: 'unavailable'});
+  });
+
+  it('cancels when the address holds no search it can read', async () => {
+    const paths = ['/trade/search/poe2/Standard', '/trade/search/poe2/Standard/Kzn5MmlT5', '/trade/history'];
+
+    for (const path of paths) {
+      window.location.href = `${SITE}${path}`;
+      alertSpy.resetHistory();
+
+      const applied = await (service as any).handleApply([control('explicit.stat_587431675', '12')]);
+
+      expect(applied, path).to.equal(false);
+      expect(alertSpy, path).to.have.been.calledOnce;
+      expect(window.location.pathname, path).to.equal(path);
+    }
+    expect(fetchStub).to.not.have.been.called;
+  });
+
+  it('does not end a live search behind the user\'s back', async () => {
+    const path = `/trade/search/poe2/Standard/${DAWNBREAKER_SLUG}/live`;
+    window.location.href = `${SITE}${path}`;
+
+    const applied = await (service as any).handleApply([control('explicit.stat_587431675', '12')]);
+
+    expect(applied).to.equal(false);
+    expect(alertSpy).to.have.been.calledOnceWith(LIVE_MESSAGE);
+    expect(window.location.pathname).to.equal(path);
+  });
+
+  it('does not reload onto a second search right after the first', async () => {
+    window.location.href = `${SITE}/trade/search/poe2/Standard/${DAWNBREAKER_SLUG}`;
+
+    expect(await (service as any).handleApply([control('explicit.stat_587431675', '12')])).to.equal(true);
+    const afterFirst = window.location.pathname;
+    expect(await (service as any).handleApply([control('explicit.stat_587431675', '15')])).to.equal(false);
+
+    expect(window.location.pathname).to.equal(afterFirst);
+    expect(alertSpy).to.have.been.calledOnceWith(BUSY_MESSAGE);
+  });
+
+  // A reload makes the site load and run a search of its own. Right after the one the page has
+  // just shown, that is as many requests as two Applies in a row.
+  it('keeps its distance from a search the site itself has just run', async () => {
+    const path = `/trade/search/poe2/Standard/${DAWNBREAKER_SLUG}`;
+    window.location.href = `${SITE}${path}`;
+    // eslint-disable-next-line @typescript-eslint/require-await
+    (service as any).readStoreQuery = async () => null;
+    const resultSet = window.document.createElement('div');
+    resultSet.className = 'resultset';
+    window.document.body.appendChild(resultSet);
+    const clock = sinon.useFakeTimers({now: Date.now(), toFake: ['Date']});
+    const apply = () => (service as any).handleApply([control('explicit.stat_587431675', '12')]);
+
+    try {
+      await service.prepare(); // the results of the search the page loaded with are showing
+
+      expect(await apply()).to.equal(false);
+      expect(alertSpy).to.have.been.calledOnceWith(BUSY_MESSAGE);
+      expect(window.location.pathname).to.equal(path);
+
+      // More rows of the same search arrive in the same container: not another search.
+      clock.tick(4000);
+      (service as any).stateDirty = true;
+      await service.prepare();
+      clock.tick(1001);
+
+      expect(await apply()).to.equal(true);
+      expect(window.location.pathname).to.not.equal(path);
+    } finally {
+      clock.restore();
+      resultSet.remove();
+    }
+  });
+
+  it('does not count the results of a search on the legacy site', () => {
+    window.location.href = `https://www.pathofexile.com/trade2/search/poe2/Standard/${DAWNBREAKER_SLUG}`;
+    const resultSet = window.document.createElement('div');
+    resultSet.className = 'resultset';
+    window.document.body.appendChild(resultSet);
+
+    try {
+      expect(service.prepare()).to.equal(undefined); // and stays synchronous there
+      expect((service as any).lastSiteSearchAt).to.equal(0);
+    } finally {
+      resultSet.remove();
+    }
+  });
+
+  it('switches a ticked filter back on and takes it out of the Not group', async () => {
+    const query = {
+      status: {option: 'any'},
+      stats: [
+        {type: 'and', filters: [{id: 'explicit.stat_1', value: {min: 5}, disabled: true}]},
+        {type: 'not', filters: [{id: 'explicit.stat_2', value: {}}, {id: 'explicit.stat_3', value: {}}]},
+      ],
+    };
+    window.location.href = `${SITE}/trade/search/poe2/Standard/${(await encodeQuerySlug(query)) as string}`;
+
+    await (service as any).handleApply([control('explicit.stat_1', '7'), control('explicit.stat_2', '')]);
+
+    const next = await currentQuery();
+    expect(next.stats[0].filters).to.deep.equal([
+      {id: 'explicit.stat_1', value: {min: 7}, disabled: false},
+      {id: 'explicit.stat_2', value: {}},
+    ]);
+    expect(next.stats[1].filters).to.deep.equal([{id: 'explicit.stat_3', value: {}}]);
+  });
+
+  it('pre-ticks from the trade app\'s own state, whatever language the form is in', async () => {
+    window.location.href = `${SITE}/th/trade/search/poe2/Standard/${DAWNBREAKER_SLUG}`;
+    // A translated form: the form reader recognises none of its labels.
+    service.searchPanel = {getActiveStatFilters: () => [], getNotStatFilters: () => []} as any;
+    // eslint-disable-next-line @typescript-eslint/require-await
+    (service as any).readStoreQuery = async () =>
+      (service as any).toApiQuery({
+        status: 'any',
+        stats: [
+          {
+            type: 'and',
+            filters: [
+              {id: 'explicit.stat_587431675', value: {min: 12, max: 30}, disabled: false},
+              {id: 'explicit.stat_111', value: {min: 1}, disabled: true}, // switched off in the form
+              {id: 'fractured.stat_222', value: {}, disabled: false},
+            ],
+          },
+          {type: 'not', filters: [{id: 'explicit.stat_333', value: {}, disabled: false}]},
+          {type: 'count', filters: [{id: 'explicit.stat_444', value: {}, disabled: false}], value: {min: 1}},
+          {type: 'and', disabled: true, filters: [{id: 'explicit.stat_555', value: {}, disabled: false}]},
+        ],
+      });
+
+    await service.prepare();
+
+    expect(service.activeFilters).to.deep.equal({
+      'explicit.stat_587431675': {min: 12, max: 30},
+      'explicit.stat_222': {}, // a fractured filter stands for the explicit-namespaced control
+    });
+    expect(Array.from((service as any).notStatIds)).to.deep.equal(['explicit.stat_333']);
+
+    const container = window.document.createElement('div');
+    container.innerHTML = `<div class="row">${critMod('+12%')}</div>`;
+    window.document.body.prepend(container);
+    service.enhance(container.firstElementChild as HTMLElement);
+
+    const wrapper = container.querySelector('.bt-apply-stat-filter') as HTMLElement;
+    const inputs = wrapper.querySelectorAll<HTMLInputElement>('input');
+    expect(wrapper.classList.contains('bt-is-enabled')).to.equal(true);
+    expect(Array.from(inputs).map((input) => input.value)).to.include.members(['12', '30']);
+    container.remove();
+  });
+
+  it('keeps to the form reader when the bridge has no answer', async () => {
+    window.location.href = `${SITE}/trade/search/poe2/Standard/${DAWNBREAKER_SLUG}`;
+    service.searchPanel = {
+      getActiveStatFilters: () => [{namespace: 'explicit', text: '#% increased Armour (Local)', min: '240', max: ''}],
+      getNotStatFilters: () => [],
+    } as any;
+
+    await service.prepare(); // no bridge in the test page: the read times out
+
+    expect((service as any).formFilters).to.have.length(1);
+    expect(service.activeFilters).to.deep.equal({});
+    expect(fetchStub).to.not.have.been.called;
   });
 });
 

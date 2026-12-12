@@ -18,20 +18,41 @@ const assetsPathFor = (assetsRelativePath) => {
   return `ember-build/${path}`;
 };
 
+// Where the trade app lives.
+//  - pathofexile.com/trade (PoE1) and /trade2 (PoE2): a standalone page, so a path match is enough.
+//  - pathofexile2.com/trade (PoE2, since the 2026-12 full release): one route of the PoE2 website's
+//    single-page app. A visitor can land on any page of that site (or on /th/trade, /de/trade, …)
+//    and reach the trade route without a page load, and Chrome only injects content scripts when a
+//    document loads — so the whole host is matched and the scripts stay idle until the trade route
+//    is on screen (app/utilities/trade-presence.ts, app/initializers/await-trade-app.ts).
+const TRADE_PAGE_MATCHES = [
+  '*://www.pathofexile.com/trade*',
+  '*://pathofexile.com/trade*',
+  '*://pathofexile2.com/*',
+  '*://www.pathofexile2.com/*',
+];
+
+const TRADE_HOST_MATCHES = [
+  '*://www.pathofexile.com/*',
+  '*://pathofexile.com/*',
+  '*://pathofexile2.com/*',
+  '*://www.pathofexile2.com/*',
+];
+
 const manifest = Object.assign(
   {
     version: packageJson.version,
     manifest_version: 3,
     content_scripts: [
       {
-        matches: ['*://www.pathofexile.com/trade*', '*://pathofexile.com/trade*'],
+        matches: TRADE_PAGE_MATCHES,
         js: [assetsPathFor('vendor.js'), assetsPathFor('better-trading.js')],
         css: [assetsPathFor('vendor.css'), assetsPathFor('better-trading.css')],
       },
       {
         // Main-world bridge: reads the trade app's Vue store and relays the current search
         // query to the isolated content script (which can't access page JS). See page-bridge.js.
-        matches: ['*://www.pathofexile.com/trade*', '*://pathofexile.com/trade*'],
+        matches: TRADE_PAGE_MATCHES,
         js: ['page-bridge.js'],
         world: 'MAIN',
       },
@@ -44,7 +65,7 @@ const manifest = Object.assign(
     web_accessible_resources: [
       {
         resources: [assetsPathFor('images/*')],
-        matches: ['*://www.pathofexile.com/*', '*://pathofexile.com/*'],
+        matches: TRADE_HOST_MATCHES,
       },
     ],
     icons: {

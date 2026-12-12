@@ -2,7 +2,7 @@
 
 # Wraeclast Market
 
-A browser extension that enhances the pathofexile.com trade site experience for Path of Exile and Path of Exile 2. (Based on the [Better Trading](https://github.com/exile-center/better-trading) extension.)
+A browser extension that enhances the trade site experience for Path of Exile and Path of Exile 2 — on pathofexile.com (`/trade`, `/trade2`) and on the new PoE2 website (`pathofexile2.com/trade`). (Based on the [Better Trading](https://github.com/exile-center/better-trading) extension.)
 
 > **Heads-up:** if you already have the original [Better Trading](https://github.com/exile-center/better-trading) (or another fork of it) installed, **disable it before enabling Wraeclast Market**. Both are built from the same code and add the same panels, buttons and filter controls to the trade site, so running them together overlaps and duplicates everything. Keep only one enabled.
 
@@ -12,7 +12,7 @@ A browser extension that enhances the pathofexile.com trade site experience for 
 
 ## Features
 
-- Works on both **Path of Exile** and **Path of Exile 2** trade sites
+- Works on both **Path of Exile** and **Path of Exile 2** trade sites — `pathofexile.com/trade`, `pathofexile.com/trade2` and the new `pathofexile2.com/trade`
 - **Apply stat filters from results** — inline min/max inputs + one-click Apply that re-runs your search in place (no page reload, so it's fast and light on the trade site's rate limits); untick a mod to drop its filter; press **Enter** in any min/max box to Apply on the spot
 - **Per-mod "Not" exclude** — a small **Ø** button beside each mod's checkbox instantly adds that mod to the search's **Not** group and re-runs in place (no Apply needed); click again to un-exclude
 - **Copy for PoB** — one-click export an item to import into Path of Building

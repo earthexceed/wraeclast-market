@@ -8,6 +8,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 > controls into the trade site, so running them together overlaps and duplicates everything. Keep
 > only one enabled.
 
+## [Unreleased]
+
+> **Updating will ask you to re-enable the extension once.** This version also runs on
+> `pathofexile2.com`, and Chrome asks for your OK whenever an extension starts working on a new
+> site. Nothing else about its permissions changes.
+
+### Added
+
+- **Works on the new Path of Exile 2 trade site** — `pathofexile2.com/trade`, the trade site of the
+  new PoE2 website (in every language it offers: `/th/trade`, `/de/trade`, …). The side panel, the
+  bookmarks, the History tab and the result tools all follow the trade page as you move around the
+  site, and stay out of the way on its other pages (news, shop, account). The older
+  `pathofexile.com/trade` and `/trade2` keep working exactly as before. One thing is not offered
+  there: **Open live trade** on a bookmark — the new site does not start a live search from a link.
+- **A clear message when the site is not ready** — if you press Apply, **Ø** or a Corrupted option
+  while the trade site is still finishing its last search, or while a live search is running, the
+  toolkit now says so instead of doing nothing.
+
+### Changed
+
+- **Apply only removes filters it knows are in your search** — unticking a mod removes its filter
+  as before, but a mod that was never ticked (or that the toolkit could not match to the search
+  form) is left alone. A filter can no longer disappear from the search just because it was not
+  recognised on the item.
+- On `pathofexile2.com` the toolkit's per-site settings (panel collapsed, hidden filter column, …)
+  start fresh: the browser keeps them per website. Bookmarks, folders and search history are
+  shared across all three sites.
+
+### Fixed
+
+- **Pinning works on the new result cards** — the pin picks up the item box used by the new site.
+- **A refused Ø leaves the mod alone** — when the site turns an exclude down, the mod keeps its
+  tick and its min/max instead of being shown as unfiltered.
+
 ## [2.7.1] — Fix for the rebuilt trade site & charm slot colours
 
 ### Added

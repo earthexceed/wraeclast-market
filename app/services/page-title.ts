@@ -7,8 +7,18 @@ import Bookmarks from './bookmarks';
 import SearchPanel from './search-panel';
 import TradeLocation from './trade-location';
 
+// Utilities
+import {isTradeAppOnPage} from 'better-trading/utilities/trade-site';
+import {tradePresence} from 'better-trading/utilities/trade-presence';
+
 const TITLE_MUTATION_THROTTLE_SPACING_MS = 100;
 const WOOP_PREFIX_REGEX = /^\((\d+)\) /;
+// What the PoE2 website's trade pages are titled under, here. The site itself names each tab of
+// the trade app ("Search Listed Items - <league> - Path of Exile 2", "Bulk Item Exchange - …",
+// "Settings - Trade - …") and rewrites that whenever the tab, the league or the language changes
+// — so nothing read from its title once would stay true. A fixed name does, like the legacy
+// site's "Trade - Path of Exile".
+const POE2_SITE_TITLE = 'Trade - Path of Exile 2';
 
 export default class PageTitle extends Service {
   @service('bookmarks')
@@ -38,7 +48,7 @@ export default class PageTitle extends Service {
     }
     // Strip any existing woop prefix so baseSiteTitle holds the normal form
     // (the invariant the rest of this service relies on).
-    this.baseSiteTitle = document.title.replace(WOOP_PREFIX_REGEX, '');
+    this.baseSiteTitle = this.isPoe2Site ? POE2_SITE_TITLE : document.title.replace(WOOP_PREFIX_REGEX, '');
 
     // The observer is to counteract the trade site's native behavior of regularly
     // resetting the document title in response to various UI interactions.
@@ -63,7 +73,31 @@ export default class PageTitle extends Service {
       this.recalculateTradeTitleSegment();
     });
 
+    // PoE2 website: the title is left to the site while the visitor is on another of its pages
+    // (see updateTitle), so take it back when the trade app returns.
+    if (this.isPoe2Site) {
+      tradePresence.onChange((isPresent) => {
+        if (!isPresent) return;
+
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises
+        this.recalculateTradeTitleSegment();
+      });
+    }
+
     await this.recalculateTradeTitleSegment();
+  }
+
+  // The trade route of the PoE2 website (pathofexile2.com/trade), where the trade app shares the
+  // document — and its title — with every other page of the site.
+  private get isPoe2Site(): boolean {
+    return this.tradeLocation.site === 'poe2';
+  }
+
+  // Whether the document title is ours to write. On the legacy site, always. On the PoE2 website
+  // it belongs to whatever page of the site is showing: only while that is the trade app — never
+  // over the title of the shop, the news or the login page.
+  private get isTitleOurs(): boolean {
+    return !this.isPoe2Site || isTradeAppOnPage(document, 'poe2');
   }
 
   async recalculateTradeTitleSegment(): Promise<void> {
@@ -82,7 +116,7 @@ export default class PageTitle extends Service {
   }
 
   updateTitle(): void {
-    if (this.title === null) {
+    if (this.title === null || !this.isTitleOurs) {
       return;
     }
 

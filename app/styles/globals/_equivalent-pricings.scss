@@ -1,14 +1,16 @@
-.results.compact .resultset:not(.exchange) .price .currency-text::after {
-  display: none !important;
-}
+@include trade-results('.compact') {
+  .resultset:not(.exchange) .price .currency-text::after {
+    display: none !important;
+  }
 
-.results.compact .resultset:not(.exchange) .price > span {
-  margin-bottom: 5px;
-  float: unset !important; // Force the pricings on a different line
-}
+  .resultset:not(.exchange) .price > span {
+    margin-bottom: 5px;
+    float: unset !important; // Force the pricings on a different line
+  }
 
-.results.compact .resultset:not(.exchange) .row .right {
-  margin-top: 0 !important;
+  .resultset:not(.exchange) .row .right {
+    margin-top: 0 !important;
+  }
 }
 
 .bt-equivalent-pricings-equals {

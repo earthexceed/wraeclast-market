@@ -13,6 +13,7 @@ import FlashMessages from 'ember-cli-flash/services/flash-messages';
 // Utilities
 import {buildGameIcon} from 'better-trading/utilities/game-icon';
 import {escapeRegex} from 'better-trading/utilities/escape-regex';
+import {BRIDGE_REFUSAL_MESSAGES, BridgeRefusal, toBridgeRefusal} from 'better-trading/utilities/bridge-refusal';
 
 // Constants
 // Filterable mods: the rolled prefix/suffix (explicit) mods, the pseudo "total"
@@ -61,6 +62,13 @@ const MAGNIFIER_ICON_PATH =
 // Instead we keep one "pending" entry and only honour it briefly after the Apply.
 const APPLIED_STORAGE_KEY = 'bt-applied-pending';
 const APPLIED_FRESH_MS = 20000;
+// PoE2 website fallback only: the least time between two Applies that reload the page onto a new
+// search. Each one makes the site load the search and run it — two requests against a limit of a
+// few per five seconds, with a minute's ban behind it.
+const STATE_NAVIGATION_MIN_INTERVAL_MS = 5000;
+// The site's result container: it makes a new one for every search that actually runs, and for
+// nothing else (see trade-location.ts).
+const RESULT_SET_SELECTOR = '.resultset';
 // The search form tags a stat that exists in several variants with its scope — "(Local)",
 // "(Global)", "(Shields)", "(Staves)", "(Maps)", "(Legacy)", "(Jewel)", "(Gold Piles)", … — which
 // the item's own mod line never shows ("+#% Chance to Block (Shields)" renders as "+24% Chance to
@@ -82,6 +90,10 @@ declare const DecompressionStream: new (format: 'gzip') => {
   readable: ReadableStream<Uint8Array>;
   writable: WritableStream<Uint8Array>;
 };
+declare const CompressionStream: new (format: 'gzip') => {
+  readable: ReadableStream<Uint8Array>;
+  writable: WritableStream<Uint8Array>;
+};
 
 interface InjectedControl {
   statId: string;
@@ -92,6 +104,9 @@ interface InjectedControl {
   // The red "Ø" toggle that excludes this mod (adds it to the search's `not` group) on click.
   notButton: HTMLButtonElement;
   wrapper: HTMLElement;
+  // Whether the current search is known to filter on this stat: it was pre-ticked from the search,
+  // or one of our own Applies put it there. Only such a stat is removed when Apply finds it unticked.
+  inSearch?: boolean;
 }
 
 interface StatFilterValue {
@@ -102,11 +117,15 @@ interface StatFilterValue {
 interface StatFilterEntry {
   id: string;
   value: StatFilterValue;
+  // Set by the trade site's form on a filter row the user switched off.
+  disabled?: boolean;
 }
 
 interface StatGroup {
   type: string;
   filters: StatFilterEntry[];
+  // Set by the trade site's form on a group the user switched off.
+  disabled?: boolean;
 }
 
 interface TradeQuery {
@@ -196,6 +215,21 @@ export const decodeQuerySlug = async (slug: string): Promise<TradeQuery | null> 
   }
 };
 
+// The inverse of decodeQuerySlug: pack a search query the way the trade site packs it into its
+// address (JSON → gzip → base64url, no padding). Resolves null when it can't be done.
+export const encodeQuerySlug = async (query: object): Promise<string | null> => {
+  try {
+    const raw = new Response(new TextEncoder().encode(JSON.stringify(query))).body as ReadableStream<Uint8Array>;
+    const packed = new Uint8Array(await new Response(raw.pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    let binary = '';
+    for (let index = 0; index < packed.length; index++) binary += String.fromCharCode(packed[index]);
+
+    return window.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  } catch (_error) {
+    return null;
+  }
+};
+
 // Flatten a query's and-group into a {statId: value} map. Used to persist the FULL
 // applied search (pre-existing filters + the ones just enabled) for post-reload
 // pre-ticking — storing only the toggled controls misses filters the search already
@@ -208,6 +242,15 @@ export const queryToFilterMap = (query: TradeQuery): Record<string, StatFilterVa
   });
 
   return filters;
+};
+
+// The stat filters a search really applies in its groups of one type ("and", "not"): the ones
+// switched on, in groups that are switched on.
+const activeGroupFilters = (query: TradeQuery, type: string): StatFilterEntry[] => {
+  return query.stats
+    .filter((group) => group && group.type === type && !group.disabled && Array.isArray(group.filters))
+    .reduce((filters: StatFilterEntry[], group) => filters.concat(group.filters), [])
+    .filter((filter) => filter && typeof filter.id === 'string' && !filter.disabled);
 };
 
 export default class ApplyStatFilter extends Service implements ItemResultsEnhancerService {
@@ -253,6 +296,10 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
   // Same, for the search's `not` group (excluded stats) — used to pre-mark the per-mod Not toggles.
   private notFormFilters: FormFilter[] = [];
 
+  // PoE2 website only: the ids of the stats the search excludes, read from the trade app's own
+  // state (see prepareFromStore).
+  private notStatIds = new Set<string>();
+
   private cachedSlug: string | null = null;
   // Set when we changed the search in place (Apply / Not) — the state cached for `cachedSlug` no
   // longer describes it, whatever the URL says. The slug alone can't tell: a search that renders
@@ -265,13 +312,29 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
   private activeFiltersFetched = false;
   // Monotonic id to pair a query request with its page-bridge reply.
   private bridgeSeq = 0;
+  // Why the page-bridge turned down the last in-place request, when the trade app was there but
+  // could not search (see bridge-refusal.ts). Null when it went through, or failed outright.
+  private bridgeRefusal: BridgeRefusal | null = null;
+  // PoE2 website: when the page last showed the results of a search not seen before — the one it
+  // loaded with, or one the visitor ran — and the result containers already counted (the site
+  // makes a new one for every search that runs). See noteSiteSearch.
+  private lastSiteSearchAt = 0;
+  private seenResultSets = new WeakSet<Element>();
+
+  // The trade route of the PoE2 website (pathofexile2.com/trade), as opposed to the legacy
+  // pathofexile.com/trade and /trade2.
+  private get isPoe2Site(): boolean {
+    return this.tradeLocation.site === 'poe2';
+  }
 
   // NOTE: the render path is intentionally network-free. The trade2 page already fetches
   // the current search on load and GGG's rate limits are strict, so we never issue our own
   // GET just to render — pre-checking reads the search form's filters straight from the DOM
   // (buildFormFilters), and right after our own Apply from a sessionStorage snapshot. The
   // only trade2 request we make is the GET+POST inside handleApply, on explicit user action.
-  prepare() {
+  prepare(): Promise<void> | void {
+    this.noteSiteSearch();
+
     const slug = this.tradeLocation.slug || null;
     if (slug === this.cachedSlug && !this.stateDirty) return; // same search, untouched — keep state
 
@@ -284,17 +347,60 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     // And the excluded ("Not") stats, to pre-mark the Not toggles the same network-free way.
     this.notFormFilters = this.buildNotFormFilters();
 
-    // If we just applied (a fresh "pending" entry exists), restore those filters so the
-    // controls pre-tick on render — no network call. Otherwise pre-checking relies on the
-    // network-free form matcher above.
+    this.restoreStoredApplied();
+    this.notStatIds = new Set();
+
+    // The enhance pass waits for this (on the legacy site prepare() stays synchronous, as before).
+    return this.isPoe2Site ? this.prepareFromStore() : undefined;
+  }
+
+  // PoE2 website: remembers when the site last ran a search, as far as the page shows it. A DOM
+  // read only. The fallback Apply (openMergedSearch) reloads the page, which makes the site load
+  // and run a search of its own — on top of whatever it has just done, against a rate limit of
+  // about three searches in five seconds. So that Apply keeps its distance from the site's last
+  // search, not just from the last Apply.
+  private noteSiteSearch() {
+    if (!this.isPoe2Site) return;
+
+    const resultSet = window.document.querySelector(RESULT_SET_SELECTOR);
+    if (!resultSet || this.seenResultSets.has(resultSet)) return;
+
+    this.seenResultSets.add(resultSet);
+    this.lastSiteSearchAt = Date.now();
+  }
+
+  // PoE2 website: also take the search's stat filters from the trade app's own state, through the
+  // page-bridge (no request). The form reader above goes by the form's English labels ("Stat
+  // Filters", "Not", "min", "max"), and that site serves the same form in ten languages
+  // (/th/trade, /de/trade, …) — where it reads nothing, no mod is pre-ticked, and the next Apply
+  // takes every unticked mod for one to drop. The state says the same thing in no language at all:
+  // which stats the search requires and which it excludes, by id. When the bridge can't answer,
+  // what the form reader found stands.
+  private async prepareFromStore() {
+    const query = await this.readStoreQuery();
+    if (!query) return;
+
+    // Same collapse as the controls' own ids: a fractured / desecrated / crafted filter targets
+    // the stat the explicit-namespaced control stands for.
+    const required: Record<string, StatFilterValue> = {};
+    activeGroupFilters(query, 'and').forEach((filter) => {
+      required[normalizeStatId(filter.id)] = filter.value || {};
+    });
+    const excluded = activeGroupFilters(query, 'not').map((filter) => normalizeStatId(filter.id));
+
+    // What our own recent Apply stored wins: it is what the search on screen was run with.
+    this.activeFilters = {...required, ...this.activeFilters};
+    this.activeFiltersFetched = true;
+    this.notStatIds = new Set(excluded);
+  }
+
+  // If we just applied (a fresh "pending" entry exists), restore those filters so the controls
+  // pre-tick on render — no network call. Otherwise pre-checking relies on the network-free form
+  // matcher.
+  private restoreStoredApplied() {
     const stored = this.readStoredApplied();
-    if (stored) {
-      this.activeFilters = stored;
-      this.activeFiltersFetched = true;
-    } else {
-      this.activeFilters = {};
-      this.activeFiltersFetched = false;
-    }
+    this.activeFilters = stored || {};
+    this.activeFiltersFetched = Boolean(stored);
   }
 
   private readStoredApplied(): Record<string, StatFilterValue> | null {
@@ -363,6 +469,7 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     }
     control.enabledInput.checked = true;
     control.wrapper.classList.add('bt-is-enabled');
+    control.inSearch = true;
   }
 
   // Pre-mark the Not toggle from the search form's `not` group (network-free): match by namespace +
@@ -370,6 +477,12 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
   // mod shows the toggle active on render, with no API call.
   private backfillNotFromForm(control: InjectedControl, statText: string) {
     if (control.notButton.classList.contains('bt-is-not')) return;
+
+    // PoE2 website: the trade app's own state names the excluded stats by id.
+    if (this.notStatIds.has(control.statId)) {
+      this.setNot(control, true);
+      return;
+    }
 
     const controlNamespace = control.statId.split('.')[0];
     const match = this.notFormFilters.find(
@@ -397,6 +510,7 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     }
     control.enabledInput.checked = true;
     control.wrapper.classList.add('bt-is-enabled');
+    control.inSearch = true;
   }
 
   enhance(itemElement: HTMLElement) {
@@ -699,17 +813,37 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     const filters = enabled.map((control) => ({id: control.statId, value: this.controlValue(control)}));
     // Stats whose control the user UNticked: drop them from the search so unchecking a mod and
     // applying actually removes that filter (otherwise it lingers in the search and re-ticks).
-    const removeIds = controls.filter((control) => !control.enabledInput.checked).map((control) => control.statId);
+    // Only the ones the search is known to filter on, though — a mod that was never ticked has
+    // nothing to remove, and if it is in the search after all (its pre-tick missed: a translated
+    // form, a stat template we failed to match) then dropping it is not what the user asked for.
+    const removeIds = controls
+      .filter((control) => !control.enabledInput.checked && control.inSearch)
+      .map((control) => control.statId);
+    this.bridgeRefusal = null;
     if (await this.applyInPlace(filters, removeIds)) {
       // No reload happens. The trade site's form now carries the new filters (it renders from the
       // store we just wrote), so have the next prepare() re-read it: the re-rendered results then
       // pre-tick exactly what this search filters on. We don't keep our own copy of what was
       // applied — it would outlive the search if that one came back empty.
       this.stateDirty = true;
+      // Should these very controls outlive the search (the rows normally get rebuilt): what is
+      // ticked is in the search now, what is not is out of it.
+      controls.forEach((control) => (control.inSearch = control.enabledInput.checked));
       return true;
     }
 
-    // Fallback (page-bridge unavailable / failed): build the query and navigate, as before.
+    // The trade app is there, but its Search button can't be pressed right now (a search is still
+    // running, or a live search is on). Nothing was changed: say so and leave it at that. The
+    // fallback would start a second search behind the first one's back.
+    if (this.bridgeRefusal) {
+      this.flashMessages.alert(this.intl.t(BRIDGE_REFUSAL_MESSAGES[this.bridgeRefusal]));
+      return false;
+    }
+
+    // Fallback (page-bridge unavailable / failed). On the PoE2 website: open the address of the new
+    // search, no request of ours. On the legacy site: build the query and navigate, as before.
+    if (this.isPoe2Site) return this.applyViaStateUrl(enabled, removeIds);
+
     return this.applyViaNavigation(enabled, removeIds);
   }
 
@@ -721,10 +855,11 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     return new Promise((resolve) => {
       const requestId = `bt-apply-${++this.bridgeSeq}`;
       const onMessage = (event: MessageEvent) => {
-        const data = event.data as {__btBridge?: string; requestId?: string; ok?: boolean} | null;
+        const data = event.data as {__btBridge?: string; requestId?: string; ok?: boolean; reason?: unknown} | null;
         if (event.source !== window || !data || data.__btBridge !== 'apply-done' || data.requestId !== requestId) return;
         window.clearTimeout(timer);
         window.removeEventListener('message', onMessage);
+        this.bridgeRefusal = toBridgeRefusal(data.reason); // only a failed reply carries one
         resolve(Boolean(data.ok));
       };
       const timer = window.setTimeout(() => {
@@ -736,29 +871,51 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     });
   }
 
-  // Toggle this mod's exclusion: flip the Not state optimistically, then ask the page-bridge to
-  // add/remove it from the search's `not` group and re-run in place. Revert + warn if the bridge
-  // isn't available (same instant, no-Apply model as the Corrupted quick-filter).
+  // Toggle this mod's exclusion: mark the Ø optimistically, then ask the page-bridge to add/remove
+  // it from the search's `not` group and re-run in place. Take the mark back + warn if the bridge
+  // isn't available or turns it down (same instant, no-Apply model as the Corrupted quick-filter).
+  //
+  // Only the Ø mark is optimistic. The mod's tick and bounds are left alone until the search has
+  // really changed: a refusal is an everyday answer (a live search, the site still busy), and it
+  // must leave the row exactly as it was — a mod the search still requires, shown unticked with
+  // its bounds wiped, would be dropped from the search by the next Apply.
   private async handleNotToggle(control: InjectedControl) {
     const active = !control.notButton.classList.contains('bt-is-not');
-    this.setNot(control, active);
+    this.markNot(control, active);
 
+    this.bridgeRefusal = null;
     const ok = await this.applyNot(control.statId, active);
     if (!ok) {
-      this.setNot(control, !active);
-      this.flashMessages.alert(this.intl.t('item-results.apply-stat-filter.not-error'));
+      this.markNot(control, !active);
+      // A search that is still running (or a live one) gets its own, truthful message.
+      const message = this.bridgeRefusal
+        ? BRIDGE_REFUSAL_MESSAGES[this.bridgeRefusal]
+        : 'item-results.apply-stat-filter.not-error';
+      this.flashMessages.alert(this.intl.t(message));
       return;
     }
     this.stateDirty = true; // the search changed in place — re-read the form on the next render
-  }
-
-  // Reflect the Not state on a control. Turning it on also clears the include filter on the same mod
-  // (unchecks + empties min/max) — a mod can't be both required and excluded.
-  private setNot(control: InjectedControl, active: boolean) {
-    control.notButton.classList.toggle('bt-is-not', active);
-    control.wrapper.classList.toggle('bt-is-not', active);
     if (!active) return;
 
+    // The search excludes the stat now, which took it out of the required ones.
+    this.clearInclude(control);
+    control.inSearch = false;
+  }
+
+  // Reflect the Not state of the search on a control. On also clears the include filter on the
+  // same mod — a mod can't be both required and excluded.
+  private setNot(control: InjectedControl, active: boolean) {
+    this.markNot(control, active);
+    if (active) this.clearInclude(control);
+  }
+
+  private markNot(control: InjectedControl, active: boolean) {
+    control.notButton.classList.toggle('bt-is-not', active);
+    control.wrapper.classList.toggle('bt-is-not', active);
+  }
+
+  // Unticks a mod and empties its min/max.
+  private clearInclude(control: InjectedControl) {
     control.enabledInput.checked = false;
     control.wrapper.classList.remove('bt-is-enabled');
     if (control.minInput) control.minInput.value = '';
@@ -772,10 +929,11 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     return new Promise((resolve) => {
       const requestId = `bt-not-${++this.bridgeSeq}`;
       const onMessage = (event: MessageEvent) => {
-        const data = event.data as {__btBridge?: string; requestId?: string; ok?: boolean} | null;
+        const data = event.data as {__btBridge?: string; requestId?: string; ok?: boolean; reason?: unknown} | null;
         if (event.source !== window || !data || data.__btBridge !== 'not-done' || data.requestId !== requestId) return;
         window.clearTimeout(timer);
         window.removeEventListener('message', onMessage);
+        this.bridgeRefusal = toBridgeRefusal(data.reason); // only a failed reply carries one
         resolve(Boolean(data.ok));
       };
       const timer = window.setTimeout(() => {
@@ -787,7 +945,91 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     });
   }
 
+  // The fallback on the PoE2 website (pathofexile2.com/trade), with no request of ours at all.
+  // There a search's address IS its query — gzipped into the last path segment — and the site
+  // loads whatever query it is opened on. So: unpack the current address, merge the ticked mods,
+  // pack it again and open that address. The site then loads the query and runs the search itself.
+  //
+  // Nothing of the legacy fallback below can be used there. Its search POST and its GET-by-id go to
+  // endpoints that are not this host's, the host's own need the site's session token (which the
+  // extension must never touch), and a search id is not something that site can be opened on.
+  //
+  // The query is read from the address only — never from the bridge's snapshot of the form, which
+  // is the form's state and not quite the query the site would send (toApiQuery papers over that
+  // for the legacy POST; an address built from it would not be the site's own).
+  private async applyViaStateUrl(enabled: InjectedControl[], removeIds: string[]): Promise<boolean> {
+    const failure = await this.openMergedSearch(enabled, removeIds);
+    if (failure) this.flashMessages.alert(this.intl.t(failure));
+
+    return !failure;
+  }
+
+  // Opens the address of the current search with Apply's changes merged in. Resolves with the
+  // message of what stood in the way, or null once the new address is being opened.
+  private async openMergedSearch(enabled: InjectedControl[], removeIds: string[]): Promise<string | null> {
+    // Opening another address would silently end a running live search.
+    if (this.tradeLocation.isLive) return BRIDGE_REFUSAL_MESSAGES.live;
+
+    const current = await this.readAddressQuery();
+    if (!current) return LOOKUP_FAILURE_MESSAGES.unavailable;
+
+    this.mergeIntoQuery(current.query, enabled, removeIds);
+    const nextSlug = await encodeQuerySlug(current.query);
+    if (!nextSlug) return LOOKUP_FAILURE_MESSAGES.unavailable;
+
+    // Every one of these reloads makes the site load and run a search; two in a row — or one right
+    // after the site's own — can already be more than its rate limit allows.
+    const lastSearchAt = Math.max(this.lastAppliedAt(), this.lastSiteSearchAt);
+    if (Date.now() - lastSearchAt < STATE_NAVIGATION_MIN_INTERVAL_MS) return BRIDGE_REFUSAL_MESSAGES.busy;
+
+    // Pre-ticks the mods on the page that comes next, and stamps the time for the guard above.
+    this.storeAppliedFilters(current.query);
+
+    // Same address, new search: the locale, realm and league stay exactly as the site wrote them.
+    window.location.assign(`${current.pathPrefix}${nextSlug}`);
+    return null;
+  }
+
+  // The query the page address holds, and the address up to it. Null when the address does not
+  // end in a search we can read (no search yet, a tab without one, an address we do not
+  // understand) — such an address is left alone.
+  private async readAddressQuery(): Promise<{query: TradeQuery; pathPrefix: string} | null> {
+    const slug = this.tradeLocation.slug;
+    const path = window.location.pathname.replace(/\/+$/, '');
+    if (!slug || !path.endsWith(`/${slug}`)) return null;
+
+    const query = await decodeQuerySlug(slug);
+
+    return query ? {query, pathPrefix: path.slice(0, -slug.length)} : null;
+  }
+
+  // Apply's changes, written into a query the way the page-bridge writes them into the trade
+  // app's own state.
+  private mergeIntoQuery(query: TradeQuery, enabled: InjectedControl[], removeIds: string[]) {
+    this.mergeControls(query, enabled);
+
+    const enabledIds = enabled.map((control) => control.statId);
+    query.stats.forEach((group) => {
+      if (!Array.isArray(group.filters)) return;
+
+      if (group.type === 'and') {
+        // Drop the unticked stats, and switch back on a ticked one the form had switched off.
+        group.filters = group.filters.filter((filter) => !removeIds.includes(filter.id));
+        group.filters.forEach((filter) => {
+          if (filter.disabled && enabledIds.includes(filter.id)) filter.disabled = false;
+        });
+      } else if (group.type === 'not') {
+        // A stat can't be both required and excluded.
+        group.filters = group.filters.filter((filter) => !enabledIds.includes(filter.id));
+      }
+    });
+  }
+
+  // Legacy site (pathofexile.com/trade, /trade2) fallback: POST the merged query, open the result.
   private async applyViaNavigation(enabled: InjectedControl[], removeIds: string[]): Promise<boolean> {
+    // Never on the PoE2 website — see applyViaStateUrl.
+    if (this.isPoe2Site) return this.applyViaStateUrl(enabled, removeIds);
+
     const encodedLeague = this.encodedLeague;
 
     const lookup = await this.loadQuery();
@@ -849,6 +1091,18 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
     }
   }
 
+  // When the last Apply that left the page was made, in this tab (0 when there was none).
+  private lastAppliedAt(): number {
+    try {
+      const raw = window.sessionStorage.getItem(APPLIED_STORAGE_KEY);
+      const stamp = raw ? (JSON.parse(raw) as {ts?: unknown}).ts : null;
+
+      return typeof stamp === 'number' ? stamp : 0;
+    } catch (_error) {
+      return 0;
+    }
+  }
+
   // Ask the page-bridge (main world) for the trade app's current query — no network, so it
   // doesn't count against GGG's rate limit. Resolves null if the bridge isn't present or the
   // store can't be read, so the caller falls back to the API GET.
@@ -902,11 +1156,14 @@ export default class ApplyStatFilter extends Service implements ItemResultsEnhan
 
     const decoded = await decodeQuerySlug(slug);
     if (decoded) return {query: decoded};
+    // The PoE2 website has no searches stored under an id, and its API is not ours to call.
+    if (this.isPoe2Site) return {failure: 'unavailable'};
 
     return this.fetchStoredQuery(slug);
   }
 
-  // GET a search stored server-side under a classic id (the pre-Vue-3 site).
+  // GET a search stored server-side under a classic id (the pre-Vue-3 site). Legacy site only —
+  // fetchQuery keeps the PoE2 website away from it.
   private async fetchStoredQuery(slug: string): Promise<QueryLookup> {
     try {
       const url = `${this.searchApiBase}/${this.encodedLeague}/${slug}`;

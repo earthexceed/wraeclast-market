@@ -1,0 +1,64 @@
+// The PoE2 website (pathofexile2.com/trade) only. Every rule sits under `body.bt-site-poe2`, a
+// class app.js sets — together with `bt-body` — only while the trade app is on the page there.
+// None of this can match on the legacy pathofexile.com/trade and /trade2.
+
+$bt-panel-layer: 1000; // z-index of #better-trading-container (globals/_base.scss)
+
+body.bt-body.bt-site-poe2 {
+  // The site stacks its overlays with tiny z-indexes, declared once on :root
+  // (--layer-nav: 2; --layer-nav-menus: 3; --layer-dialogs: 4; --layer-popovers: 5). Its dialogs
+  // and popovers are teleported to <body> and placed against the viewport, so they would open
+  // underneath the side panel: lift those two above it. Custom properties inherit, so declaring
+  // them on <body> reaches every one of them and keeps their own order.
+  // The nav menus are left where they are on purpose: a pinned notification keeps its menu open
+  // for good, right where the panel's header is.
+  --layer-dialogs: #{$bt-panel-layer + 1};
+  --layer-popovers: #{$bt-panel-layer + 2};
+
+  // The panel's box model must not hang on the trade app's own stylesheet, which the site adds
+  // only once the trade route has rendered and takes away again when the visitor leaves it.
+  #better-trading-container,
+  #better-trading-container *,
+  #better-trading-container *::before,
+  #better-trading-container *::after {
+    box-sizing: border-box;
+  }
+
+  // "Back to top" fades in and out on this site; globals/_top-button.scss would replace that
+  // transition with its own.
+  .top-btn {
+    transition: right 0.2s ease, opacity 0.3s;
+  }
+
+  &:not(.bt-is-collapsed) {
+    // Header: on a wide viewport the nav refuses to go under 800px, but with the panel open the
+    // page is $extension-width narrower than the viewport.
+    .poe2-nav {
+      min-width: 0;
+    }
+
+    // Search form: the site lays its two filter panes side by side from a 1200px *viewport* up.
+    // With the panel open the page only gets that wide from 1600px. (The twin of the rule in
+    // globals/_search-panel.scss, whose `#trade …` selector has nothing to match here.)
+    @media (min-width: 1200px) and (max-width: #{1200px + $extension-width - 1px}) {
+      .trade__main .search-bar .search-advanced-pane {
+        width: 100%;
+      }
+    }
+
+    // Toasts are centred on the viewport: centre them on the page instead.
+    .toast-container.toast-bottom-center,
+    .toast-container.toast-top-center {
+      right: $extension-width;
+      width: calc(100% - #{$extension-width});
+    }
+
+    .poe-toast-container--position-bottom-center {
+      right: $extension-width;
+    }
+
+    .poe-contact-support-toast {
+      right: calc(#{$extension-width} + 4rem);
+    }
+  }
+}

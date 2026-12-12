@@ -49,6 +49,6 @@ FEATURES
 
 • Pin items — keep an item card floating for quick reference.
 
-Works on both Path of Exile and Path of Exile 2 trade sites.
+Works on both Path of Exile and Path of Exile 2 trade sites — pathofexile.com/trade, pathofexile.com/trade2 and the new pathofexile2.com/trade.
 
-Wraeclast Market is a fan-made, open-source fork of Better Trading. It is not affiliated with or endorsed by Grinding Gear Games. All data stays on your machine — the extension only talks to pathofexile.com and poe.ninja.
+Wraeclast Market is a fan-made, open-source fork of Better Trading. It is not affiliated with or endorsed by Grinding Gear Games. All data stays on your machine — the extension only talks to pathofexile.com, pathofexile2.com and poe.ninja.

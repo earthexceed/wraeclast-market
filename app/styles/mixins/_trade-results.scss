@@ -1,0 +1,17 @@
+// The trade site's results list, for the few rules that restyle the site's own markup and so
+// cannot sit under a `bt-` class of ours.
+//
+// On the legacy site (pathofexile.com/trade, /trade2) the stylesheet is only ever injected on a
+// trade page, and these rules apply as they always did. On the PoE2 website it is injected on
+// every page of the site (see scripts/scaffold-extension.js), where a `.results .row` may well be
+// something else entirely: there they only apply while the trade app is on the page (`bt-body`;
+// app.js marks that host with `bt-host-poe2`).
+//
+// `:where()` adds nothing to the specificity, so every rule weighs exactly what it did before.
+$bt-trade-results-scope: ':where(body:not(.bt-host-poe2), body.bt-body)';
+
+@mixin trade-results($modifiers: '') {
+  #{$bt-trade-results-scope} .results#{$modifiers} {
+    @content;
+  }
+}

@@ -17,12 +17,10 @@ import TradeLocationHistory from 'better-trading/services/trade-location/history
 
 // Utilities
 import {isCompressedSlug} from 'better-trading/utilities/trade-slug';
+import {buildTradeUrl, parseTradePath, ParsedTradePath, TradeSite} from 'better-trading/utilities/trade-site';
 
 // Config
 import config from 'better-trading/config/environment';
-
-// Constants
-const BASE_URL = 'https://www.pathofexile.com';
 
 // Selectors
 // The site's result container. The site re-creates it every time a search actually runs (its
@@ -35,10 +33,38 @@ export default class TradeLocation extends Service.extend(Evented) {
   @service('trade-location/history')
   tradeLocationHistory: TradeLocationHistory;
 
+  // The last league the address showed, per game. On the PoE2 website some trade pages have none
+  // in their address (the About / Settings / History tabs, the page before the site has picked a
+  // league) while the bookmarks stay on screen and still need one to link to — see getTradeUrl.
+  // Declared first — and so, not private — because the initial read of the address just below
+  // already fills it.
+  lastSeenLeagues: Partial<Record<TradeSiteVersion, string>> = {};
+
   lastTradeLocation: ExactTradeLocationStruct = this.currentTradeLocation;
+
+  // PoE2 website: the locale segment the address started with at the last look ("th" in
+  // /th/trade/…). Always null on the legacy site.
+  private lastLocalePrefix: string | null = this.parsedPath.localePrefix;
 
   // The result sets the history has already been offered, so that a search counts once.
   private offeredResultSets = new WeakSet<Element>();
+
+  // Which of the two homes of the trade app this page is: the legacy pathofexile.com/trade(2), or
+  // the trade route of the PoE2 website (pathofexile2.com/trade).
+  get site(): TradeSite {
+    return this.parsedPath.site;
+  }
+
+  // Whether the address is inside the trade app. Always true on the legacy site; on the PoE2
+  // website it tells the trade route from the rest of the site.
+  get isTradePath(): boolean {
+    return this.parsedPath.isTradePath;
+  }
+
+  // PoE2 website only: the locale segment in front of the trade route ("th" in /th/trade/…).
+  get localePrefix(): string | null {
+    return this.parsedPath.localePrefix;
+  }
 
   get version(): TradeSiteVersion {
     return this.currentTradeLocation.version;
@@ -66,6 +92,8 @@ export default class TradeLocation extends Service.extend(Evented) {
 
   @restartableTask
   *locationPollingTask() {
+    this.followLocalePrefix();
+
     const currentTradeLocation = this.currentTradeLocation;
     const hasLocationChanged = !this.compareExactTradeLocations(this.lastTradeLocation, currentTradeLocation);
     const newResultSet = this.findNewResultSet();
@@ -102,9 +130,19 @@ export default class TradeLocation extends Service.extend(Evented) {
   }
 
   // in non-PC realms, league should be of form "realm/LeagueName", eg "xbox/Legion"
-  getTradeUrl(version: TradeSiteVersion, type: string, slug: string, league: string) {
-    const basePath = version === '2' ? 'trade2' : 'trade';
-    return [BASE_URL, basePath, type, league, slug].join('/');
+  getTradeUrl(version: TradeSiteVersion, type: string, slug: string, league: string | null): string | null {
+    const {site, localePrefix} = this.parsedPath;
+    // PoE2 website only: the legacy sites build their addresses from exactly what they are given,
+    // as they always did.
+    const fallbackLeague = site === 'poe2' ? this.lastSeenLeagues[version] : null;
+
+    return buildTradeUrl(
+      {site, localePrefix, origin: window.location.origin},
+      version,
+      type,
+      slug,
+      league || fallbackLeague || null
+    );
   }
 
   compareTradeLocations(locationA: TradeLocationStruct, locationB: TradeLocationStruct) {
@@ -150,29 +188,30 @@ export default class TradeLocation extends Service.extend(Evented) {
     return resultSet;
   }
 
-  private parseVersion(tradePathPrefix: string) {
-    return tradePathPrefix === 'trade2' ? '2' : '1';
+  // Everything the page address says, site included. Read anew on every use: the address changes
+  // under us (the site rewrites it after every edit of its form).
+  private get parsedPath(): ParsedTradePath {
+    return parseTradePath(window.location.hostname, window.location.pathname);
   }
 
+  // The trade location, and nothing else: it is compared, stored in the history and handed to
+  // listeners as is, so it must not grow the site-specific fields of the parsed path.
   private parseCurrentPath(): ExactTradeLocationStruct {
-    const tradeRealms = ['xbox', 'sony', 'poe2'];
-    const pathParts = window.location.pathname.split('/').slice(1);
-    let versionPart, type, league, slug, live;
-    if (tradeRealms.includes(pathParts[2])) {
-      let realm, leagueInRealm;
-      [versionPart, type, realm, leagueInRealm, slug, live] = pathParts;
-      league = `${realm}/${leagueInRealm}`;
-    } else {
-      [versionPart, type, league, slug, live] = pathParts;
-    }
+    const {version, type, league, slug, isLive} = this.parsedPath;
+    if (league) this.lastSeenLeagues[version] = league;
 
-    return {
-      version: this.parseVersion(versionPart),
-      type: type || null,
-      league: league || null,
-      slug: slug || null,
-      isLive: live === 'live',
-    };
+    return {version, type, league, slug, isLive};
+  }
+
+  // PoE2 website: switching the site's language moves the trade route under another locale
+  // segment. That changes every address getTradeUrl gives and nothing about the trade location,
+  // so 'change' does not fire — this does, for whoever is showing such an address.
+  private followLocalePrefix() {
+    const {localePrefix} = this.parsedPath;
+    if (localePrefix === this.lastLocalePrefix) return;
+
+    this.lastLocalePrefix = localePrefix;
+    this.trigger('locale-change');
   }
 
   private startLocationPolling() {

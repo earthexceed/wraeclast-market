@@ -225,9 +225,19 @@ export default class BookmarksFolder extends Component<Args> {
     this.tradeLocation.off('change', this, this.handleTradeLocationChange);
   }
 
+  // Whether a bookmark can be opened straight into a live search, by its address. The legacy site
+  // starts one for an address ending in /live. The PoE2 website writes that ending but does not
+  // read it back: the page would load, run the search once, and drop it.
+  get canOpenLiveTrade(): boolean {
+    return this.tradeLocation.site !== 'poe2';
+  }
+
   @action
   copyToClipboard(trade: BookmarksTradeStruct) {
-    if (!this.currentLeague) return;
+    // Copies the address the link beside it has. On the PoE2 website that link can do without a
+    // league from here (getTradeUrl falls back on the last one it saw); on the legacy sites it
+    // cannot, and never could.
+    if (!this.currentLeague && this.tradeLocation.site !== 'poe2') return;
 
     const tradeUrl = this.tradeLocation.getTradeUrl(
       trade.location.version,
@@ -235,6 +245,8 @@ export default class BookmarksFolder extends Component<Args> {
       trade.location.slug,
       this.currentLeague
     );
+    if (!tradeUrl) return;
+
     copyToClipboard(tradeUrl);
 
     this.flashMessages.success(

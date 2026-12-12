@@ -134,4 +134,99 @@ describe('Unit | Services | PageTitle', () => {
       expect(document.title).to.equal('⚡ Search Panel Recommendation - Base Site Title');
     });
   });
+
+  // pathofexile2.com/trade: one document, and one title, for the trade app and every other page
+  // of the website.
+  describe('on the PoE2 website', () => {
+    let page: HTMLElement;
+
+    const showTradeApp = () => {
+      page.innerHTML = '<main class="trade__main"><div class="top"><div class="search-panel"></div></div></main>';
+    };
+    const showShop = () => {
+      page.innerHTML = '<main class="shop__main"><h1>Shop</h1></main>';
+    };
+
+    beforeEach(() => {
+      page = document.createElement('div');
+      page.id = 'app';
+      page.style.display = 'none';
+      document.body.appendChild(page);
+
+      currentLocationStub.type = 'search';
+      currentLocationStub.isLive = false;
+      // The stand-in trade location of the outer setup, now on the PoE2 website.
+      ((service.tradeLocation as unknown) as {site: string}).site = 'poe2';
+      service.baseSiteTitle = 'Trade - Path of Exile 2';
+    });
+
+    afterEach(() => page.remove());
+
+    it('titles the trade app like on the legacy site', async () => {
+      showTradeApp();
+      bookmarksMock.expects('fetchTradeByLocation').once().returns(Promise.resolve({title: 'Bookmark Title'}));
+
+      await service.recalculateTradeTitleSegment();
+
+      expect(document.title).to.equal('Bookmark Title - Trade - Path of Exile 2');
+    });
+
+    it('takes the title back when the site rewrites it on the trade page', async () => {
+      showTradeApp();
+      bookmarksMock.expects('fetchTradeByLocation').once().returns(Promise.resolve({title: 'Bookmark Title'}));
+      await service.recalculateTradeTitleSegment();
+
+      document.title = '(2) Search Listed Items - Fate of the Vaal - Path of Exile 2';
+      service.onDocumentTitleMutation();
+
+      expect(document.title).to.equal('(2) Bookmark Title - Trade - Path of Exile 2');
+    });
+
+    it('leaves the title of every other page of the website alone', async () => {
+      showTradeApp();
+      bookmarksMock.expects('fetchTradeByLocation').twice().returns(Promise.resolve({title: 'Bookmark Title'}));
+      await service.recalculateTradeTitleSegment();
+
+      // The visitor moves on to the shop: the site titles that page, and it is not ours to change.
+      showShop();
+      document.title = 'Shop - Path of Exile 2';
+      service.onDocumentTitleMutation();
+      await service.recalculateTradeTitleSegment();
+
+      expect(document.title).to.equal('Shop - Path of Exile 2');
+    });
+
+    it('does not write while the trade route is still loading', async () => {
+      page.innerHTML = '<main class="trade__main"><div class="trade__loader"></div></main>';
+      document.title = 'Search Listed Items - Fate of the Vaal - Path of Exile 2';
+      bookmarksMock.expects('fetchTradeByLocation').once().returns(Promise.resolve({title: 'Bookmark Title'}));
+
+      await service.recalculateTradeTitleSegment();
+
+      expect(document.title).to.equal('Search Listed Items - Fate of the Vaal - Path of Exile 2');
+    });
+
+    // The site names every tab of the trade app in its title, and renames it on every change of
+    // tab, league or language: nothing read from it once stays true.
+    it('does not take its base from the tab the site happened to show first', async () => {
+      const titleObserver = () => ((service as unknown) as {titleMutationObserver: MutationObserver}).titleMutationObserver;
+      showTradeApp();
+      ((service.tradeLocation as unknown) as {on: () => void}).on = () => undefined;
+      document.title = 'Settings - Trade - Path of Exile 2';
+      bookmarksMock.expects('fetchTradeByLocation').twice().returns(Promise.resolve({title: 'Bookmark Title'}));
+
+      await service.initialize();
+      titleObserver().disconnect();
+
+      expect(service.baseSiteTitle).to.equal('Trade - Path of Exile 2');
+      expect(document.title).to.equal('Bookmark Title - Trade - Path of Exile 2');
+
+      // On to another tab: the site renames the page, and the title that goes back is the same.
+      document.title = 'Bulk Item Exchange - Standard - Path of Exile 2';
+      service.onDocumentTitleMutation();
+      await service.recalculateTradeTitleSegment();
+
+      expect(document.title).to.equal('Bookmark Title - Trade - Path of Exile 2');
+    });
+  });
 });

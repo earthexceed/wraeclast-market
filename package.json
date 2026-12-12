@@ -23,7 +23,8 @@
     "ember:watch": "ember build --watch --environment development --output-path ./dist/dev/ember-build",
     "postinstall": "patch-package",
     "scaffold-extension": "node ./scripts/scaffold-extension.js",
-    "test": "ember exam --reporter dot"
+    "test": "node ./scripts/test-page-bridge.js && ember exam --reporter dot",
+    "test:bridge": "node ./scripts/test-page-bridge.js"
   },
   "devDependencies": {
     "@ember/optional-features": "~1.1.0",

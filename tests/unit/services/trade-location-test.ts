@@ -246,6 +246,144 @@ describe('Unit | Services | TradeLocation', () => {
     });
   });
 
+  // pathofexile2.com/trade: the trade app as one route of the PoE2 website.
+  describe('on the PoE2 website', () => {
+    const SITE = 'https://pathofexile2.com';
+
+    it('should be PoE2 although the route is called /trade', () => {
+      window.location.href = `${SITE}/trade/search/poe2/Standard/${BLANK_QUERY_SLUG}`;
+
+      expect(service.site).to.equal('poe2');
+      expect(service.isTradePath).to.equal(true);
+      expect(service.currentTradeLocation).to.deep.equal({
+        version: '2',
+        type: 'search',
+        league: 'poe2/Standard',
+        slug: BLANK_QUERY_SLUG,
+        isLive: false,
+      });
+    });
+
+    it('should read the same search behind a locale prefix', () => {
+      window.location.href = `${SITE}/th/trade/search/poe2/Standard/${BLANK_QUERY_SLUG}/live`;
+
+      expect(service.localePrefix).to.equal('th');
+      expect(service.currentTradeLocation).to.deep.equal({
+        version: '2',
+        type: 'search',
+        league: 'poe2/Standard',
+        slug: BLANK_QUERY_SLUG,
+        isLive: true,
+      });
+    });
+
+    it('should tell the other pages of the website from the trade route', () => {
+      window.location.href = `${SITE}/shop`;
+
+      expect(service.isTradePath).to.equal(false);
+      expect(service.currentTradeLocation).to.deep.equal({
+        version: '2',
+        type: null,
+        league: null,
+        slug: null,
+        isLive: false,
+      });
+    });
+
+    it('should open a PoE2 search on the website, in the language the user browses in', () => {
+      window.location.href = `${SITE}/th/trade/search/poe2/Standard`;
+
+      expect(service.getTradeUrl('2', 'search', 'foobar', 'poe2/Standard')).to.equal(
+        `${SITE}/th/trade/search/poe2/Standard/foobar`
+      );
+    });
+
+    it('should have no address to give while it has never seen a league', () => {
+      window.location.href = `${SITE}/trade/history`;
+
+      expect(service.getTradeUrl('2', 'search', 'foobar', null)).to.be.null;
+    });
+
+    it('should say when the visitor switches the language of the site', () => {
+      tradeLocationHistoryMock.expects('maybeLogTradeLocation').atLeast(0).returns(Promise.resolve());
+      const localeChangeSpy = sinon.spy();
+      service.on('locale-change', localeChangeSpy);
+      // One look at the address (the task is restartable: each look replaces the one before).
+      const tick = () => {
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises
+        (service.locationPollingTask as Task).perform();
+      };
+
+      window.location.href = `${SITE}/trade/search/poe2/Standard`;
+      tick();
+      expect(localeChangeSpy).to.not.have.been.called;
+
+      window.location.href = `${SITE}/th/trade/search/poe2/Standard`;
+      tick();
+      tick(); // still Thai: said once
+      expect(localeChangeSpy).to.have.been.calledOnce;
+
+      window.location.href = `${SITE}/trade/search/poe2/Standard`;
+      tick();
+      expect(localeChangeSpy).to.have.been.calledTwice;
+
+      (service.locationPollingTask as Task).cancelAll();
+    });
+
+    it('should still send a PoE1 search to the legacy site', () => {
+      window.location.href = `${SITE}/trade/search/poe2/Standard`;
+
+      expect(service.getTradeUrl('1', 'search', 'foobar', 'some-league')).to.equal(
+        'https://www.pathofexile.com/trade/search/some-league/foobar'
+      );
+    });
+
+    it('should fall back on the last league it saw on the tabs whose address has none', () => {
+      window.location.href = `${SITE}/trade/search/poe2/Fate%20of%20the%20Vaal`;
+      expect(service.league).to.equal('poe2/Fate%20of%20the%20Vaal');
+
+      window.location.href = `${SITE}/trade/history`;
+      expect(service.league).to.be.null;
+
+      expect(service.getTradeUrl('2', 'search', 'foobar', null)).to.equal(
+        `${SITE}/trade/search/poe2/Fate%20of%20the%20Vaal/foobar`
+      );
+    });
+  });
+
+  describe('on the legacy site', () => {
+    it('should say so', () => {
+      window.location.pathname = '/trade2/search/poe2/Standard';
+
+      expect(service.site).to.equal('legacy');
+      expect(service.isTradePath).to.equal(true);
+      expect(service.localePrefix).to.be.null;
+    });
+
+    it('should build an address from the league it is given, and from nothing else', () => {
+      window.location.pathname = '/trade2/search/poe2/Standard';
+      expect(service.league).to.equal('poe2/Standard');
+
+      // No league given: the address has none, as it always was — not the one seen a moment ago.
+      window.location.pathname = '/trade2';
+      expect(service.getTradeUrl('2', 'search', 'foobar', null)).to.equal(
+        'https://www.pathofexile.com/trade2/search//foobar'
+      );
+    });
+
+    it('should not add anything to the trade location', () => {
+      window.location.pathname = '/trade2/search/poe2/Standard/q1w2e3r4t5';
+
+      expect(Object.keys(service.currentTradeLocation).sort()).to.deep.equal([
+        'isLive',
+        'league',
+        'slug',
+        'type',
+        'version',
+      ]);
+    });
+  });
+
   describe('locationPollingTask', () => {
     let resultSet: HTMLElement | null = null;
 

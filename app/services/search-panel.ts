@@ -123,25 +123,66 @@ export default class SearchPanel extends Service {
     const text = (titleClone.textContent || '').trim();
     if (!text) return null;
 
-    let min = '';
-    let max = '';
-    row.querySelectorAll<HTMLInputElement>('input[type="number"]').forEach((input) => {
-      if (input.placeholder === 'min') min = input.value;
-      if (input.placeholder === 'max') max = input.value;
-    });
+    return {namespace, text, ...this.readBounds(row)};
+  }
 
-    return {namespace, text, min, max};
+  // The min / max bounds typed into a filter row.
+  private readBounds(row: HTMLElement): {min: string; max: string} {
+    return this.readLabelledBounds(row) || this.readOrderedBounds(row);
+  }
+
+  // By their "min" / "max" placeholders — null when the row has neither.
+  private readLabelledBounds(row: HTMLElement): {min: string; max: string} | null {
+    const inputs = Array.from(row.querySelectorAll<HTMLInputElement>('input[type="number"]'));
+    const valueOf = (placeholder: string): string | null => {
+      const labelled = inputs.filter((input) => input.placeholder === placeholder);
+
+      return labelled.length ? labelled[labelled.length - 1].value : null;
+    };
+
+    const min = valueOf('min');
+    const max = valueOf('max');
+    if (min === null && max === null) return null;
+
+    return {min: min || '', max: max || ''};
+  }
+
+  // By their place. The PoE2 website translates the placeholders (/th/trade shows "ต่ำสุด" /
+  // "สูงสุด"); the two bound inputs keep their class and their order — min, then max — in every
+  // language.
+  private readOrderedBounds(row: HTMLElement): {min: string; max: string} {
+    const bounds = row.querySelectorAll<HTMLInputElement>('input.minmax');
+    if (bounds.length !== 2) return {min: '', max: ''};
+
+    return {min: bounds[0].value, max: bounds[1].value};
   }
 
   _scrapeInputValue(selector: string, nullValue?: string): string | null {
     const input: HTMLInputElement | null = window.document.querySelector(selector);
     if (!input) return null;
 
-    const value = input.value;
+    const value = this.inputText(input);
     if (!value) return null;
     if (nullValue && nullValue === value) return null;
 
     return value;
+  }
+
+  // What an input of the search form holds: its value, or — for a select box that does not keep
+  // its selection there — the label of what is selected.
+  private inputText(input: HTMLInputElement): string {
+    return input.value || this.selectedLabel(input);
+  }
+
+  // The label of what a select box has selected. The PoE2 website's select boxes keep the input
+  // for the text being typed (empty while the box is closed) and show the selection in a label of
+  // its own. The box is marked `modified` only when something is really selected — so an untouched
+  // one reads as nothing, whatever its "Any" option is called in the page's language.
+  private selectedLabel(input: HTMLInputElement): string {
+    const selectBox = input.closest('.multiselect.modified');
+    if (!selectBox) return '';
+
+    return (selectBox.querySelector('.multiselect__single')?.textContent || '').trim();
   }
 }
 
