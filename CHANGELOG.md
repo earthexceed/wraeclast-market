@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 > controls into the trade site, so running them together overlaps and duplicates everything. Keep
 > only one enabled.
 
+## [Unreleased]
+
+### Added
+
+- **Bookmark folder icons for the two new Path of Exile 2 classes** — the Duelist's **Master at
+  Arms** and **Knight** and the Shadow's **Assassin** and **Infiltrator**, added to the game in
+  1.0, join the ascendancy portraits you can pick for a bookmark folder on the PoE2 trade sites.
+
 ## [2.8.0] — The new Path of Exile 2 trade site
 
 > **Updating will ask you to re-enable the extension once.** This version also runs on

@@ -120,6 +120,16 @@ export enum BookmarksFolderAscendancyPoE2DruidIcon {
   SHAMAN = 'poe2-shaman',
 }
 
+export enum BookmarksFolderAscendancyPoE2DuelistIcon {
+  MASTER_AT_ARMS = 'poe2-master-at-arms',
+  KNIGHT = 'poe2-knight',
+}
+
+export enum BookmarksFolderAscendancyPoE2ShadowIcon {
+  ASSASSIN = 'poe2-assassin',
+  INFILTRATOR = 'poe2-infiltrator',
+}
+
 export type BookmarksFolderPoE1AscendancyIcon =
   | BookmarksFolderAscendancyDuelistIcon
   | BookmarksFolderAscendancyShadowIcon
@@ -137,7 +147,9 @@ export type BookmarksFolderPoE2AscendancyIcon =
   | BookmarksFolderAscendancyPoE2MercenaryIcon
   | BookmarksFolderAscendancyPoE2MonkIcon
   | BookmarksFolderAscendancyPoE2HuntressIcon
-  | BookmarksFolderAscendancyPoE2DruidIcon;
+  | BookmarksFolderAscendancyPoE2DruidIcon
+  | BookmarksFolderAscendancyPoE2DuelistIcon
+  | BookmarksFolderAscendancyPoE2ShadowIcon;
 
 export enum BookmarksFolderPoE1ItemIcon {
   ALCHEMY = 'alchemy',

@@ -27,12 +27,14 @@ import {
   BookmarksFolderIcon,
   BookmarksFolderAscendancyPoE2HuntressIcon,
   BookmarksFolderAscendancyPoE2DruidIcon,
+  BookmarksFolderAscendancyPoE2DuelistIcon,
+  BookmarksFolderAscendancyPoE2ShadowIcon,
 } from 'better-trading/types/bookmarks';
 
-// Lower-case connecting words read better in a title (e.g. "Acolyte of Chayula").
-const TITLE_SMALL_WORDS = new Set(['of', 'the', 'and']);
+// Lower-case connecting words read better in a title (e.g. "Acolyte of Chayula", "Master at Arms").
+const TITLE_SMALL_WORDS = new Set(['of', 'the', 'and', 'at']);
 
-const iconLabel = (icon: string): string =>
+export const iconLabel = (icon: string): string =>
   icon
     .replace(/^poe2-/, '')
     .split('-')
@@ -60,6 +62,8 @@ const POE2_ASCENDANCY_ICONS: Array<Record<string, BookmarksFolderIcon>> = [
   BookmarksFolderAscendancyPoE2MercenaryIcon,
   BookmarksFolderAscendancyPoE2WitchIcon,
   BookmarksFolderAscendancyPoE2DruidIcon,
+  BookmarksFolderAscendancyPoE2DuelistIcon,
+  BookmarksFolderAscendancyPoE2ShadowIcon,
 ];
 
 interface Args {
