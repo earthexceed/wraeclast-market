@@ -6,7 +6,7 @@ PoE & PoE2 fork of **Better Trading** (Chrome MV3 extension enhancing pathofexil
 
 ## Current state (TL;DR)
 
-- **2026-12-12: support for the new PoE2 website trade app (`pathofexile2.com/trade`) is written, reviewed and committed on branch `fix/poe2-new-trade-site` — NOT merged, NOT pushed, NOT released, and NOT yet seen on the live site.** Read the next section before touching it. `master` is still the released 2.7.1 (`7e40f38`).
+- **2026-12-12: support for the new PoE2 website trade app (`pathofexile2.com/trade`) is written, reviewed, checked by the user on the live site (all normal) and merged into local `master` — NOT pushed, NOT released.** Read the next section before touching it. `origin/master` and the store are still 2.7.1 (`7e40f38`); `package.json` still says 2.7.1.
 
 - On branch **`master`**, level with `origin/master` — **the 2.7.1 release was committed and pushed on 2026-11-26** at the user's request: `fix:` (the Vue 3 work, `87a1f1f`), `fix(history)` (`d151578`) and `release: 2.7.1`, committed straight on `master`. The push carried every commit since 2.4.0, where `origin/master` had been sitting. Later work: commit / push only when the user asks.
 - **2.7.1 (2026-11-20 session) — what went in:**
@@ -28,11 +28,13 @@ PoE & PoE2 fork of **Better Trading** (Chrome MV3 extension enhancing pathofexil
 - **Public landing page (live 2026-09-19): https://codex-wiki.com/wraeclast-market/** — lives in the user's portal repo `C:\Project\codex-wiki\portal\wraeclast-market\` (plain HTML + Tailwind Play CDN, EN + TH; read that repo's `CLAUDE.md`), plus a `#wraeclast-market` showcase section on the portal home page. Deploy = `git push origin main` there (Render, ~30 s) — only when the user asks. The page names no version on purpose, so releases need no portal edit; refresh its WebP screenshots (converted from `extension/shot-*`) only when the UI changes. Good candidate for the store listing's Website / homepage field.
 - Verify via `npx tsc --noEmit` (only 2 known `@types` ChaiPlugin errors OK) + `ember build` + `ember test --filter` + live browser. (The old "tests can't run on Node 24" note was wrong — that's `ember exam`; `ember test` works.)
 
-## PoE2 website support — `pathofexile2.com/trade` (2026-12-12, branch `fix/poe2-new-trade-site`)
+## PoE2 website support — `pathofexile2.com/trade` (2026-12-12, on `master`, unreleased)
 
 **Why:** with the PoE2 full release GGG moved PoE2 trade into the new PoE2 website: a Vue 3 + vue-router single-page app on `#app` (no `#trade`), trade app under `<main class="trade__main">`, login required, routes `/:lang?/trade/search/:realm?/:league?/:state?/:live?` (+ `exchange`, `about`, `settings`, `history`), API on `/api/trade/` behind the site's own session token. 2.7.1 does not load there at all. **The legacy `www.pathofexile.com/trade` and `/trade2` are still online**, so the change is strictly additive: legacy behaviour is as at HEAD except two deliberate improvements (bridge refusals, safer Apply removal — below). Site facts in memory [[reference_poe2-trade-new-site]].
 
-**Nothing here was run on the live site.** Both hosts put Cloudflare's "Verify you are human" in front of the built-in browser and the new trade needs a login, so every fact about the new site comes from its JS bundles (14 audit reports in the session scratchpad, since gone — the memory note keeps the essentials). Treat the new-site paths as "correct against the bundles, unproven live".
+**Written without access to the live site.** Both hosts put Cloudflare's "Verify you are human" in front of the built-in browser and the new trade needs a login, so every fact about the new site comes from its JS bundles (14 audit reports in the session scratchpad, since gone — the memory note keeps the essentials).
+
+**Live check — done by the user, 2026-12-12, result "all normal".** The user loaded the unpacked `dist/dev` and went through the five points they were given in chat: (1) reload the extension, reopen the tab; (2) `pathofexile2.com/trade` after Cloudflare + login — panel there, results carry the tools; (3) Apply / Ø / Corrupted without a page reload; (4) leave the trade page and come back, switch language, open a bookmark, site dialogs / toasts not covered by the panel; (5) legacy `/trade` and `/trade2` as before. They reported the whole list as fine, with no per-item detail. Not named in that short list, so not individually confirmed: pre-ticks on a translated form (`/th/trade`), the tab title, the Exchange / History tabs, a PoE1 bookmark opened from the new site. The agent itself has still never seen the live page.
 
 **How it works**
 
@@ -54,7 +56,7 @@ PoE & PoE2 fork of **Better Trading** (Chrome MV3 extension enhancing pathofexil
 
 **Checked (2026-12-12):** `npx tsc --noEmit` clean (the 2 known ChaiPlugin errors); ESLint at or below the HEAD count for every touched file; `node scripts/test-page-bridge.js` 17/17; full `ember test` **281/285** (the same 4 stale failures); dev build OK and `dist/dev` is current with the branch; a production build compiles too (built into the scratchpad — `dist/staged` is still the 2.7.1 store build). Two adversarial review rounds (reviewers + skeptics), over the change and then over the fixes: 16 confirmed findings fixed, no legacy regression found. One reviewer also ran the built `dist/dev` bundle in headless Chrome against a hand-made stand-in page served under the real hostnames (hosts mapped to 127.0.0.1, extension API stubbed): boot deferral, panel show/hide on entering/leaving, the orphan cases, the `#` links, zero `pushState/replaceState`, the title and the legacy boot all behaved. That is a stand-in, not the site.
 
-**First live session — do this before merging** (the user has to pass the Cloudflare check and log in; reload the unpacked `dist/dev` at chrome://extensions, then close and reopen the tab):
+**Live checklist** — the long form of what the user ran on 2026-12-12; keep it for re-checks after a site update (the user has to pass the Cloudflare check and log in; reload the unpacked `dist/dev` at chrome://extensions, then close and reopen the tab):
 1. `pathofexile2.com/trade`: panel appears, page shrinks, results get the tools (roll-quality pills, Copy for PoB/CoE, stat-filter controls, pin, regroup, equivalent pricings).
 2. Apply / Ø / Corrupted run **in place** (no reload) and the address follows. If they reload the page instead, the bridge did not find the trade root → debug `findTradeRoot()` in `extension/page-bridge.js` first (inject its source with the `__btBridge` key renamed, see the Vue 3 section).
 3. Pre-ticks on a search that already has stat filters — also on `/th/trade` (translated form).
@@ -112,7 +114,7 @@ Both `/trade` and `/trade2` run **Vue 3.5 + Vuex 4** now. What changed for us:
 
 ## Pending / next
 
-0. **PoE2 website support (branch `fix/poe2-new-trade-site`)**: run the first-live-session checklist above with the user → fix what the live site disproves → merge to `master` (fast-forward, delete the branch) → release as a minor version (bump `package.json`, rename CHANGELOG `[Unreleased]`, add a What's New card that also explains the one-time "re-enable" prompt, prod build + zip). Push only when the user asks.
+0. **PoE2 website support**: ~~live checklist with the user~~ (done 2026-12-12, all normal) → ~~merge to `master`~~ (done 2026-12-12, fast-forward, branch `fix/poe2-new-trade-site` deleted) → **next: release as a minor version** (bump `package.json`, rename CHANGELOG `[Unreleased]`, add a What's New card that also explains the one-time "re-enable" prompt, prod build + zip). Push only when the user asks.
 1. ~~Commit the 2.7.1 release~~ — **done 2026-11-26** (`fix:` for the Vue 3 work, `fix(history)`, `release: 2.7.1`; straight on `master`, no feature branch, because other sessions share this checkout).
 2. **Upload `wraeclast-market-2.7.1.zip`** to the Chrome Web Store + paste `docs/store-listing.md` into the listing (the user does this) — urgent, 2.7.0 is broken on the live site. Release recipe for next time: bump `package.json`; rename the CHANGELOG `[Unreleased]` heading to the version; bump the badge + add a NEW card on `extension/changelog.html`; refresh `docs/store-listing.md`; prod build → scaffold prod → zip; rebuild dev. No git tag (tags stopped at v2.4.0) and `package-lock.json`'s version is never bumped (still 1.9.1).
 3. ~~Live-check the charm-slot colours~~ — **done 2026-11-20** on a trade2 belt search (1 red / 2 orange / 3 green).
