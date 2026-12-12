@@ -51,4 +51,18 @@ FEATURES
 
 Works on both Path of Exile and Path of Exile 2 trade sites — pathofexile.com/trade, pathofexile.com/trade2 and the new pathofexile2.com/trade.
 
+UPDATING FROM AN OLDER VERSION — version 2.8.0 also runs on pathofexile2.com, so Chrome switches the extension off once after the update and asks you to accept the new site. Open Chrome's menu (or chrome://extensions) and accept to turn it back on; nothing else about its permissions changes.
+
 Wraeclast Market is a fan-made, open-source fork of Better Trading. It is not affiliated with or endorsed by Grinding Gear Games. All data stays on your machine — the extension only talks to pathofexile.com, pathofexile2.com and poe.ninja.
+
+## Privacy practices — host permission justification (changed in 2.8.0)
+
+2.8.0 adds `pathofexile2.com` to the sites the extension runs on. The host permission
+justification on the dashboard's Privacy practices tab is already filled in from earlier
+releases, so do not wait to be asked: before pressing "Submit for review", replace it with the
+paragraph below (it covers every host in the manifest):
+
+The extension adds its tools to the official Path of Exile trade pages. It runs on pathofexile.com (the /trade and /trade2 pages) and on pathofexile2.com, where the Path of Exile 2 trade page now lives. pathofexile2.com is a single-page site: the trade page can be reached from any other page of it without a page load, so the content script is declared for the whole site and stays idle and invisible until the trade page is on screen. poe.ninja is contacted only to read public currency-exchange rates for the price conversion. No data leaves the user's browser.
+
+Existing users are asked by Chrome to re-enable the extension once after this update (new site =
+new permission warning). The What's New page and the CHANGELOG explain it.

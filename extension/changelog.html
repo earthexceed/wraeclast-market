@@ -45,7 +45,7 @@
     <img class="logo" src="logo.png" alt="Wraeclast Market logo">
     <h1>WRAECLAST MARKET</h1>
     <div class="sub">What's New</div>
-    <span class="ver">v2.7.1 · Path of Exile 1 &amp; 2</span>
+    <span class="ver">v2.8.0 · Path of Exile 1 &amp; 2</span>
   </header>
 
   <p class="intro">Thanks for updating! Here's what's new — and everything this tool adds to the Path of Exile trade site.</p>
@@ -53,6 +53,17 @@
   <div class="notice" role="note">
     <span class="icon" aria-hidden="true">⚠️</span>
     <p><strong>Also have the original Better Trading (or another fork of it) installed? Disable it first.</strong> Wraeclast Market is built on the same code, so both extensions add the same panels, buttons and filter controls to the trade site and end up overlapping and duplicating each other. Keep only one of them enabled — turn the other off at <span class="hint">chrome://extensions</span>.</p>
+  </div>
+
+  <div class="card">
+    <h2>Now on the new Path of Exile 2 trade site <span class="new">NEW</span></h2>
+    <p>With the full release, Path of Exile 2's trade moved into the new PoE 2 website — <span class="hint">pathofexile2.com/trade</span>. The whole toolkit now runs there: the side panel with your <strong>bookmarks</strong> and <strong>history</strong>, <strong>Apply</strong>, the <strong>Ø</strong> button and the <strong>Corrupted</strong> toggle (all <strong>in place</strong>, no reload), and the tools on each result. It shows up on the trade page only and stays out of the way on the rest of the site — news, shop, your account. The older <span class="hint">pathofexile.com/trade</span> and <span class="hint">/trade2</span> keep working exactly as before.</p>
+    <ul>
+      <li><strong>Did Chrome switch the extension off after this update and ask you to turn it back on?</strong> That is because it now also runs on <span class="hint">pathofexile2.com</span> — Chrome asks for your OK whenever an extension starts working on a new site. It happens once, and nothing else about its permissions changed.</li>
+      <li>Your <strong>bookmarks, folders and search history</strong> are the same on all three trade sites. Small per-site settings (panel collapsed, tools switched off in the About panel, which bookmark folders are open) start fresh on the new site — the browser keeps those per website.</li>
+      <li><strong>Browsing the site in another language?</strong> The toolkit loads there too (<span class="hint">/th/trade</span>, <span class="hint">/de/trade</span>, …): the panel, bookmarks, history, Apply and <strong>Ø</strong> work. The tools that read an item's text — the Corrupted toggle, charm-slot colours, Mageblood tooltips, the quality simulator, equivalent prices and the PoB / CoE copy — are built for English item text and may not work on a translated page.</li>
+      <li><strong>Live search</strong> in a bookmark's menu is not offered on the new site — it does not start a live search from a link.</li>
+    </ul>
   </div>
 
   <div class="card">
@@ -95,6 +106,9 @@
   <div class="card">
     <h2>Fixes</h2>
     <ul>
+      <li><strong>A clear message when the site is not ready</strong> — pressing Apply, <strong>Ø</strong> or a Corrupted option while the trade site is still finishing its last search, or while a live search is running, now says so instead of doing nothing.</li>
+      <li><strong>Apply only removes filters it knows are in your search</strong> — unticking a mod still removes its filter, but a mod that was never ticked (or that could not be matched to the search form) is left alone, so a filter can no longer vanish just because it was not recognised on the item.</li>
+      <li><strong>A refused Ø leaves the mod alone</strong> — when the site turns an exclude down, the mod keeps its tick and its min/max instead of being shown as unfiltered.</li>
       <li><strong>Search history</strong> lists the searches you ran again — on the rebuilt trade site the History tab logged every edit of the search form (plus a blank entry each time the page opened) and printed a long unreadable code under each entry. It now adds one entry per search that actually runs, and shows just the search type and league.</li>
       <li><strong>Filters with a scope tag stay in your search</strong> — a filter the search form lists with a tag such as "(Shields)", "(Staves)" or "(Jewel)" (e.g. "+#% Chance to Block (Shields)") is now pre-ticked on the item. It used to sit unticked, so the next Apply quietly removed it.</li>
       <li><strong>Copy for PoB</strong> no longer pastes search-only lines — pseudo totals ("+84 total maximum Mana") and the stat block the site prints under an <strong>"Allocates …"</strong> notable are left out, so Path of Building doesn't count those stats twice.</li>

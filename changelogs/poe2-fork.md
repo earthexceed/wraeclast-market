@@ -1,5 +1,12 @@
 # Path of Exile 2 fork
 
+## New in 2.8.0 🆕
+
+- **Works on the new Path of Exile 2 trade site** — pathofexile2.com/trade. The side panel, Apply, **Ø**, the Corrupted toggle and the tools on each result all run there; the older pathofexile.com/trade and /trade2 keep working as before.
+- Your **bookmarks, folders and search history** are shared across all three trade sites. Small per-site settings (panel collapsed, tools switched off) start fresh on the new site — the browser keeps those per website.
+- Browsing the site in another language (/th/trade, /de/trade, …)? The panel, bookmarks, Apply and **Ø** work there; tools that read an item's text (Corrupted toggle, charm-slot colours, Mageblood tooltips, quality simulator, equivalent prices, PoB / CoE copy) are built for English item text and may not work.
+- **Live search** in a bookmark's menu is not offered on the new site.
+
 ## New features ✨
 
 - **Apply stat filters from results** — inline min/max boxes next to each mod, with a per-mod enable checkbox. Tick the mods you want, hit Apply, and the search filters update + re-run. Reads each mod's exact stat id, so local/global variants are correct; mods with no number (e.g. "Cannot be Ignited") are filterable by presence.
