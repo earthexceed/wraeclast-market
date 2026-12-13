@@ -96,6 +96,10 @@ describe('Unit | Services | ItemResults | Enhancers | RollQuality', () => {
       expect(rollOf(qualityLine('Life', 20) + mod('S3 [12—18]', '15% increased Life Flask Charges gained'))).to.equal(
         '50%'
       );
+      // … while this one is a life mod, flask or not: 36 / 1.2 = 30.
+      expect(
+        rollOf(qualityLine('Life', 20) + mod('P5 [29—34]', '36% increased Flask Life Recovery rate'))
+      ).to.equal('20%');
     });
 
     it('leaves a mod of another category as it is shown', () => {
@@ -147,6 +151,8 @@ describe('Unit | Services | ItemResults | Enhancers | RollQuality', () => {
       expect(rollOf(qualityLine('Defence', 20) + mod('S3 [4—6]', '5% Chance to Block Spell Damage'))).to.equal('50%');
       expect(rollOf(qualityLine('Caster', 20) + mod('S3 [4—6]', '5% Chance to Block Spell Damage'))).to.equal('50%');
       expect(rollOf(qualityLine('Attack', 20) + mod('S3 [4—6]', '5% Chance to Block Attack Damage'))).to.equal('50%');
+      // Evading "Attack Hits" is a defence.
+      expect(rollOf(qualityLine('Attack', 20) + mod('S2 [2—3]', '+3% chance to Evade Attack Hits'))).to.equal('100%');
       // Cast speed is a Caster mod.
       expect(rollOf(qualityLine('Caster', 20) + mod('S3 [8—12]', '12% increased Cast Speed'))).to.equal('50%');
     });

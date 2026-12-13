@@ -55,15 +55,20 @@ const CATEGORY_PATTERNS: Record<string, RegExp[]> = {
 
 // Mods that read like one of a category's — they match a pattern above, or carry the word of the
 // quality label — without being one: the catalyst does not boost them. A mod on a category's list
-// is never counted in that category. The lists come from checking every ring, amulet and jewel
-// mod against the tags each catalyst boosts (Path of Building's catalyst tags and mod data,
-// 2026-12); a miss here only leaves a mod unscaled, which is the safe side.
+// is never counted in that category. The lists come from checking the prefixes and suffixes that
+// rings, amulets, belts (PoE1) and jewels (PoE2) can carry against the tags each catalyst boosts
+// (Path of Building's catalyst tags and its explicit mod tables, 2026-12). Implicit, bench-crafted,
+// corrupted and unique mods were not checked. The lists cut both ways for the roll %: a missing
+// entry leaves a mod divided that the catalyst never boosted (the % reads too low), an entry that
+// is too wide leaves a boosted mod undivided (too high) — keep each one as narrow as its mods.
 const CATEGORY_EXCLUSIONS: Record<string, RegExp[]> = {
   // "Break 12% increased Armour", "Armour Break Duration", "Fully Broken Armour" and "…% of maximum
   // Energy Shield to your Stun Threshold" mention a defence; they are not defence mods.
   defence: [/\bbreak\b/i, /\bbroken\b/i, /energy shield to your/i],
-  life: [/\bflask\b/i, /life loss/i],
-  mana: [/\bflask\b/i, /costs converted/i],
+  // "Life Flask Charges gained" and "Cast Speed during any Mana Flask Effect" are flask mods, while
+  // "Flask Life Recovery rate" is a life mod — so the word "flask" alone is not enough.
+  life: [/\bflask (?:charges|effect)\b/i, /life loss/i],
+  mana: [/\bflask (?:charges|effect)\b/i, /costs converted/i],
   attack: [/\bincision\b/i],
 };
 
@@ -103,11 +108,12 @@ const POE1_CATEGORY_PATTERNS: Record<string, RegExp[]> = {
 const RESISTANCE_BONUS = /\bto\b.*\bresistances?\b/i;
 
 // PoE1 exclusions (see CATEGORY_EXCLUSIONS). Block and spell suppression are neither Attack nor
-// Caster mods; penetration is elemental damage, not a resistance; leech, reflected damage and
+// Caster mods, and "chance to Evade Attack Hits" is a defence; penetration is elemental damage, not
+// a resistance; leech, reflected damage and
 // "damage taken" are not damage mods; and the Elemental / Physical and Chaos catalysts boost
 // damage only, never the resistance of the same name.
 const POE1_CATEGORY_EXCLUSIONS: Record<string, RegExp[]> = {
-  attack: [/\bblock\b/i, /\battackers\b/i, /\bfortify\b/i],
+  attack: [/\bblock\b/i, /\battackers\b/i, /\bfortify\b/i, /\bevade\b/i],
   caster: [/\bblock\b/i, /\bsuppress/i],
   resistance: [/\bpenetrat/i],
   elemental: [/\bleech/i, /reflected elemental damage/i, RESISTANCE_BONUS],
@@ -414,8 +420,13 @@ export default class QualitySimulator extends Service implements ItemResultsEnha
 
     root.querySelectorAll<HTMLElement>(MOD_VALUE_SELECTOR).forEach((valueSpan) => {
       // The mod text is in an inner <span> on live trade pages, but some shapes put it directly
-      // in the value span — handle both so a missing wrapper isn't a silent no-op.
-      const inner = (valueSpan.querySelector('span') as HTMLElement | null) ?? valueSpan;
+      // in the value span — handle both so a missing wrapper isn't a silent no-op. Never pick one
+      // of our own green spans: on a span without the wrapper they are its only <span> children,
+      // and taking one as the text holder froze the row at its first scaled value.
+      const inner =
+        valueSpan.querySelector<HTMLElement>('[data-bt-qs-base]') ??
+        valueSpan.querySelector<HTMLElement>('span:not(.bt-qs-scaled)') ??
+        valueSpan;
       if (inner.dataset.btQsBase === undefined) inner.dataset.btQsBase = inner.textContent || '';
       const base = inner.dataset.btQsBase;
 

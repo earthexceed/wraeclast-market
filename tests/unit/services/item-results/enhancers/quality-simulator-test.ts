@@ -100,6 +100,10 @@ describe('Unit | Services | ItemResults | Enhancers | QualitySimulator | categor
 
   it('tells whether a category excludes a mod, whatever the mod is called', () => {
     expect(isExcludedFromCategory('18% increased Life Flask Charges gained', 'life')).to.be.true;
+    expect(isExcludedFromCategory('12% increased Cast Speed during any Mana Flask Effect', 'mana')).to.be.true;
+    // … but a flask mod that is a life or mana mod stays one.
+    expect(isExcludedFromCategory('8% increased Flask Life Recovery rate', 'life')).to.be.false;
+    expect(isExcludedFromCategory('8% increased Flask Mana Recovery rate', 'mana')).to.be.false;
     expect(isExcludedFromCategory('6% of Skill Mana Costs Converted to Life Costs', 'mana')).to.be.true;
     expect(isExcludedFromCategory('6% of Skill Mana Costs Converted to Life Costs', 'life')).to.be.false;
     expect(isExcludedFromCategory('+60 to maximum Life', 'life')).to.be.false;
@@ -197,6 +201,7 @@ describe('Unit | Services | ItemResults | Enhancers | QualitySimulator | scaling
     // "0.48" would otherwise be re-rounded to "0.5" on the box's first render.
     expect(scaleNumber('0.48', 1)).to.equal('0.48');
     expect(scaleNumber('+14', 1)).to.equal('+14');
+    expect(scaleNumber('+0.48', 1)).to.equal('+0.48');
     expect(scaleNumber('5.50', 1)).to.equal('5.50');
   });
 
@@ -290,7 +295,7 @@ describe('Unit | Services | ItemResults | Enhancers | QualitySimulator | enhance
     service.enhance(root);
 
     const box = root.querySelector('.bt-qs') as HTMLElement;
-    expect(box).to.be.an('HTMLElement');
+    expect(box).to.be.instanceOf(HTMLElement);
     expect((box.previousElementSibling as HTMLElement).getAttribute('index')).to.equal('0');
 
     const select = box.querySelector('.bt-qs-category') as HTMLSelectElement;
@@ -331,7 +336,7 @@ describe('Unit | Services | ItemResults | Enhancers | QualitySimulator | enhance
     container.innerHTML = amulet('', mod('explicit', '32% increased Evasion Rating'));
     const root = container.firstElementChild as HTMLDivElement;
     // Simulate apply-stat-filter (runs earlier): a control on the mod + an Apply button
-    // in the mod container, positioned from a now-stale layout snapshot.
+    // in the mod container (the fixture's root), positioned from a now-stale layout snapshot.
     (root.querySelector('.item-mod--explicit') as HTMLElement).insertAdjacentHTML(
       'beforeend',
       '<span class="bt-apply-stat-filter"></span>'
@@ -339,7 +344,7 @@ describe('Unit | Services | ItemResults | Enhancers | QualitySimulator | enhance
     const button = window.document.createElement('button');
     button.className = 'bt-apply-stat-filter-button';
     button.style.top = '999px';
-    (root.querySelector('.item-popup__content') as HTMLElement).appendChild(button);
+    root.appendChild(button);
 
     service.enhance(root);
 
@@ -369,6 +374,16 @@ describe('Unit | Services | ItemResults | Enhancers | QualitySimulator | enhance
     const valueSpan = root.querySelector('[data-field^="stat."]') as HTMLElement;
     expect(valueSpan.querySelector('.bt-qs-scaled')?.textContent).to.equal('38');
     expect(valueSpan.textContent).to.equal('38% increased Evasion Rating');
+
+    // Each further render starts from the text as the page had it, not from the green span.
+    clickPreset(root, 40);
+    expect(valueSpan.textContent).to.equal('45% increased Evasion Rating');
+    clickPreset(root, 0);
+    expect(valueSpan.textContent).to.equal('32% increased Evasion Rating');
+    select.value = '';
+    select.dispatchEvent(new Event('change'));
+    expect(valueSpan.querySelector('.bt-qs-scaled')).to.equal(null);
+    expect(valueSpan.textContent).to.equal('32% increased Evasion Rating');
   });
 
   it('re-renders from the base value, never compounding across % changes', () => {
