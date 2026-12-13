@@ -45,13 +45,13 @@ FEATURES
 
 • Regroup similar results — collapse duplicate listings so the page is easier to scan.
 
-• Bookmarks — save your searches into folders, complete with class/ascendancy and currency icons (including PoE2 patch 0.5 ascendancies).
+• Bookmarks — save your searches into folders, complete with class/ascendancy and currency icons (including the classes added in PoE2 1.0).
 
 • Pin items — keep an item card floating for quick reference.
 
 Works on both Path of Exile and Path of Exile 2 trade sites — pathofexile.com/trade, pathofexile.com/trade2 and the new pathofexile2.com/trade.
 
-UPDATING FROM AN OLDER VERSION — version 2.8.0 also runs on pathofexile2.com, so Chrome switches the extension off once after the update and asks you to accept the new site. Open Chrome's menu (or chrome://extensions) and accept to turn it back on; nothing else about its permissions changes.
+UPDATING FROM A VERSION OLDER THAN 2.8.0 — since 2.8.0 the extension also runs on pathofexile2.com, so Chrome switches the extension off once after the update and asks you to accept the new site. Open Chrome's menu (or chrome://extensions) and accept to turn it back on; nothing else about its permissions changes.
 
 Wraeclast Market is a fan-made, open-source fork of Better Trading. It is not affiliated with or endorsed by Grinding Gear Games. All data stays on your machine — the extension only talks to pathofexile.com, pathofexile2.com and poe.ninja.
 

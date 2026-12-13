@@ -10,11 +10,52 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.8.1] — Path of Exile 2 1.0 follow-ups
+
 ### Added
 
 - **Bookmark folder icons for the two new Path of Exile 2 classes** — the Duelist's **Master at
   Arms** and **Knight** and the Shadow's **Assassin** and **Infiltrator**, added to the game in
   1.0, join the ascendancy portraits you can pick for a bookmark folder on the PoE2 trade sites.
+
+### Changed
+
+- **Equivalent prices no longer depend on the English currency name (PoE2)** — a listing's
+  currency is recognised by the currency's own id, which the trade site attaches to the price
+  icon, before its displayed name. The converted prices can therefore also show when you browse
+  the PoE2 trade site in another language. PoE1 keeps matching by name.
+- **Quality simulator: PoE2 rings stop at 50%** — the presets were 0 / 20 / 40 / 60, but since 1.0
+  the game caps an item's own quality at 50%. They are now 0 / 20 / 40 / 50.
+
+### Fixed
+
+- **Copy for Craft of Exile keeps fractured, crafted and desecrated mods** — these were left out
+  of the copied item, so Craft of Exile showed open prefix / suffix slots the item does not have.
+  Fractured mods are more common in 1.0: the league's Forgemark crafting and Essence of the Breach
+  both add them.
+- **Copy for Craft of Exile no longer marks an item as corrupted by mistake** — the copied text
+  gained a "Corrupted" line whenever the word appeared anywhere on the item, for example in the
+  mod "Corrupted Blood cannot be inflicted on you". It now follows the item's own Corrupted line.
+- **Roll quality % with Defence, Attribute, Caster or Minion catalyst quality** — on jewellery
+  whose quality boosts a group that the mods themselves do not name (Defence is "Energy Shield",
+  Attribute is "Strength", …), the boosted values were compared with the unboosted tier range, so
+  the pill read too high — up to a false over-roll. The quality is now taken out first for every
+  group, as it already was for Physical, Fire and the others that the mod text names.
+- **Roll quality % and the quality simulator ignore mods that only sound like the group** — a
+  catalyst boosts a mod by what the mod is, not by the words in it. "+16% to all Elemental
+  Resistances" on a PoE1 ring with Elemental quality (which is elemental *damage*) showed 0%
+  instead of its real roll; the same went for Chaos Resistance under Physical and Chaos quality.
+  Block chance is no longer counted as a Defence, Caster or Attack mod (PoE1), penetration counts
+  as elemental damage rather than a resistance (PoE1), and Armour Break mods are no longer counted
+  as Defence mods (PoE2). The groups were checked mod by mod against the tags each catalyst
+  boosts.
+- **Quality simulator leaves the item's own values alone** — opening the box on an item that
+  already has quality re-rounded two-decimal values (0.48 became 0.5). Nothing changes now until
+  you pick another quality.
+- **No repeated poe.ninja requests for a league without prices** — in a league poe.ninja has no
+  data for (the new PoE2 Standard and Hardcore, at the time of writing) the toolkit asked
+  poe.ninja again for every batch of results. It now waits five minutes before asking again, and
+  one minute after a request that failed.
 
 ## [2.8.0] — The new Path of Exile 2 trade site
 

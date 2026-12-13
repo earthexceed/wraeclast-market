@@ -1,5 +1,14 @@
 # Path of Exile 2 fork
 
+## New in 2.8.1 🆕
+
+- **Bookmark folder icons for the new classes** — the Duelist's Master at Arms and Knight, the Shadow's Assassin and Infiltrator.
+- **Copy for CoE** now keeps fractured, crafted and desecrated mods, and no longer marks an item as corrupted because one of its mods mentions the word.
+- **Roll quality %** is right on jewellery with Defence, Attribute, Caster or Minion catalyst quality — the boosted values no longer read too high — and mods that only sound like the quality's group (Armour Break under Defence; on PoE 1, resistances under Elemental quality) are left alone.
+- **Quality simulator**: Path of Exile 2 ring presets stop at 50%, the game's cap on an item's quality.
+- **Equivalent prices** recognise a listing's currency without its English name, so they can also show on the PoE2 trade site in another language.
+- In a league poe.ninja has no prices for yet, the toolkit no longer asks it again for every batch of results.
+
 ## New in 2.8.0 🆕
 
 - **Works on the new Path of Exile 2 trade site** — pathofexile2.com/trade. The side panel, Apply, **Ø**, the Corrupted toggle and the tools on each result all run there; the older pathofexile.com/trade and /trade2 keep working as before.
