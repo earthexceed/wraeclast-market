@@ -7,7 +7,11 @@ import {ItemResultsEnhancerService} from 'better-trading/types/item-results';
 import TradeLocation from 'better-trading/services/trade-location';
 
 // Utilities
-import {categoriesForMod, parseItemQuality} from 'better-trading/services/item-results/enhancers/quality-simulator';
+import {
+  categoriesForMod,
+  isExcludedFromCategory,
+  parseItemQuality,
+} from 'better-trading/services/item-results/enhancers/quality-simulator';
 
 // Shows each rolled affix's "roll quality" — where its value sits in the tier's min—max range —
 // as a coloured % badge beside the tier label (like PoE Overlay). Fully network-free: the range is
@@ -150,18 +154,25 @@ export default class RollQuality extends Service implements ItemResultsEnhancerS
   }
 
   // How much to divide a mod's displayed value by to recover its pre-quality (base) value: 1 unless
-  // the item has category quality AND the mod is in that category. A mod is in the category when
-  // its text names it (e.g. "Physical", which covers "Adds … Physical Damage" and "Leech …% of
-  // Physical Attack Damage" alike) or when the quality simulator files it there — most categories
-  // are never named by their mods: Defence is "Energy Shield" / "Evasion Rating" / "Armour",
-  // Attribute is "Strength", Caster is "Spell Damage". Without the second test those mods were
-  // measured boosted against a base range, which inflated the % up to a false over-roll.
+  // the item has category quality AND that quality boosts the mod.
   private qualityDivisor(quality: CategoryQuality | null, valueText: string): number {
-    if (!quality) return 1;
-    const named = quality.words.some((word) => new RegExp(`\\b${word}\\b`, 'i').test(valueText));
-    const filed =
-      quality.category !== null && categoriesForMod(valueText, this.tradeLocation.version).includes(quality.category);
-    return named || filed ? 1 + quality.percent / 100 : 1;
+    return quality && this.isBoosted(quality, valueText) ? 1 + quality.percent / 100 : 1;
+  }
+
+  // Whether the item's catalyst quality boosts this mod. It does when the mod's text names the
+  // category (e.g. "Physical", which covers "Adds … Physical Damage" and "Leech …% of Physical
+  // Attack Damage" alike) or when the quality simulator files the mod there — most categories are
+  // never named by their mods: Defence is "Energy Shield" / "Evasion Rating" / "Armour", Attribute
+  // is "Strength", Caster is "Spell Damage". Without the second test those mods were measured
+  // boosted against a base range, which inflated the % up to a false over-roll.
+  // A mod on the category's exclusion list is not boosted, whatever its wording: "+16% to all
+  // Elemental Resistances" carries the word of PoE1's Elemental quality, which is elemental damage.
+  private isBoosted(quality: CategoryQuality, valueText: string): boolean {
+    const version = this.tradeLocation.version;
+    if (quality.category && isExcludedFromCategory(valueText, quality.category, version)) return false;
+    if (quality.words.some((word) => new RegExp(`\\b${word}\\b`, 'i').test(valueText))) return true;
+
+    return quality.category !== null && categoriesForMod(valueText, version).includes(quality.category);
   }
 
   // Average roll position across the value(s). The lower bound is clamped to 0, but NOT the upper:

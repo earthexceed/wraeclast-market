@@ -86,6 +86,18 @@ describe('Unit | Services | ItemResults | Enhancers | RollQuality', () => {
       ).to.equal('50%');
     });
 
+    it('leaves a mod that only mentions the category as it is shown', () => {
+      // Armour Break and "Energy Shield to your Stun Threshold" are not defence mods.
+      expect(rollOf(qualityLine('Defence', 20) + mod('P3 [8—12]', 'Break 10% increased Armour'))).to.equal('50%');
+      expect(
+        rollOf(qualityLine('Defence', 20) + mod('S3 [8—12]', 'Add 10% of maximum Energy Shield to your Stun Threshold'))
+      ).to.equal('50%');
+      // A flask mod carries the word "Life" without being a life mod.
+      expect(rollOf(qualityLine('Life', 20) + mod('S3 [12—18]', '15% increased Life Flask Charges gained'))).to.equal(
+        '50%'
+      );
+    });
+
     it('leaves a mod of another category as it is shown', () => {
       expect(rollOf(qualityLine('Defence', 20) + mod('P3 [20—40]', '+30 to maximum Life'))).to.equal('50%');
       expect(rollOf(qualityLine('Attribute', 20) + mod('P3 [100—120]', '+110 to maximum Energy Shield'))).to.equal('50%');
@@ -108,6 +120,35 @@ describe('Unit | Services | ItemResults | Enhancers | RollQuality', () => {
       expect(
         rollOf(qualityLine('Caster', 20) + mod('P3 [4—6 to 8—12]', 'Adds 6 to 12 Fire Damage to Spells'))
       ).to.equal('50%');
+    });
+
+    it('does not take a Path of Exile 1 group by its word alone', () => {
+      pinVersion('1');
+
+      // Elemental and Physical and Chaos quality are damage: the resistance that carries the
+      // same word keeps its shown value …
+      expect(
+        rollOf(qualityLine('Elemental', 20) + mod('S3 [12—16]', '+14% to all Elemental Resistances'))
+      ).to.equal('50%');
+      expect(rollOf(qualityLine('Physical and Chaos', 20) + mod('S3 [5—10]', '+10% to Chaos Resistance'))).to.equal(
+        '100%'
+      );
+      // … while penetration is elemental damage: Elemental quality boosts it, Resistance does not.
+      expect(
+        rollOf(qualityLine('Elemental', 20) + mod('P3 [4—6]', 'Damage Penetrates 6% Elemental Resistances'))
+      ).to.equal('50%');
+      expect(rollOf(qualityLine('Elemental', 20) + mod('P3 [4—6]', 'Damage Penetrates 6% Fire Resistance'))).to.equal(
+        '50%'
+      );
+      expect(rollOf(qualityLine('Resistance', 20) + mod('P3 [4—6]', 'Damage Penetrates 5% Fire Resistance'))).to.equal(
+        '50%'
+      );
+      // Block is neither a Defence, a Caster nor an Attack mod.
+      expect(rollOf(qualityLine('Defence', 20) + mod('S3 [4—6]', '5% Chance to Block Spell Damage'))).to.equal('50%');
+      expect(rollOf(qualityLine('Caster', 20) + mod('S3 [4—6]', '5% Chance to Block Spell Damage'))).to.equal('50%');
+      expect(rollOf(qualityLine('Attack', 20) + mod('S3 [4—6]', '5% Chance to Block Attack Damage'))).to.equal('50%');
+      // Cast speed is a Caster mod.
+      expect(rollOf(qualityLine('Caster', 20) + mod('S3 [8—12]', '12% increased Cast Speed'))).to.equal('50%');
     });
   });
 });

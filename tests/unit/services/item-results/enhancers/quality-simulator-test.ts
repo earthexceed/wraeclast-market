@@ -8,6 +8,7 @@ import {default as window} from 'ember-window-mock';
 import QualitySimulator, {
   QUALITY_CATEGORIES,
   categoriesForMod,
+  isExcludedFromCategory,
   parseItemQuality,
   isJewellery,
   jewelleryKind,
@@ -81,6 +82,29 @@ describe('Unit | Services | ItemResults | Enhancers | QualitySimulator | categor
     expect(categoriesForMod('Bow Attacks fire an additional Arrow')).to.deep.equal([]);
     expect(categoriesForMod('27% increased Cast Speed')).to.have.members(['caster', 'speed']);
   });
+
+  it('leaves out mods that mention a defence without being a defence mod', () => {
+    expect(categoriesForMod('Break 12% increased Armour')).to.deep.equal([]);
+    expect(categoriesForMod('18% increased Armour Break Duration')).to.deep.equal([]);
+    expect(categoriesForMod('24% increased Damage against Enemies with Fully Broken Armour')).to.deep.equal([]);
+    expect(categoriesForMod('Add 12% of maximum Energy Shield to your Stun Threshold')).to.deep.equal([]);
+    // Only the defence is dropped: the mod stays in its own categories.
+    expect(categoriesForMod('Minions Break Armour equal to 4% of Physical damage dealt')).to.deep.equal([
+      'physical',
+      'minion',
+    ]);
+    // Real defence mods are untouched.
+    expect(categoriesForMod('+120 to Armour')).to.deep.equal(['defence']);
+    expect(categoriesForMod('40% faster start of Energy Shield Recharge')).to.deep.equal(['defence']);
+  });
+
+  it('tells whether a category excludes a mod, whatever the mod is called', () => {
+    expect(isExcludedFromCategory('18% increased Life Flask Charges gained', 'life')).to.be.true;
+    expect(isExcludedFromCategory('6% of Skill Mana Costs Converted to Life Costs', 'mana')).to.be.true;
+    expect(isExcludedFromCategory('6% of Skill Mana Costs Converted to Life Costs', 'life')).to.be.false;
+    expect(isExcludedFromCategory('+60 to maximum Life', 'life')).to.be.false;
+    expect(isExcludedFromCategory('+60 to maximum Life', 'no-such-category')).to.be.false;
+  });
 });
 
 describe('Unit | Services | ItemResults | Enhancers | QualitySimulator | PoE1 categories + caps', () => {
@@ -95,6 +119,24 @@ describe('Unit | Services | ItemResults | Enhancers | QualitySimulator | PoE1 ca
     expect(categoriesForMod('+42% to Fire Resistance', '1')).to.deep.equal(['resistance']);
     expect(categoriesForMod('Adds 5 to 12 Cold Damage to Attacks', '1')).to.have.members(['attack', 'elemental']);
     expect(categoriesForMod('+24% to Global Critical Strike Multiplier', '1')).to.deep.equal(['critical']);
+    expect(categoriesForMod('8% increased Cast Speed', '1')).to.have.members(['caster', 'speed']);
+  });
+
+  it('leaves out PoE1 mods that read like a group without being boosted by its catalyst', () => {
+    // Block is neither a Defence nor a Caster mod.
+    expect(categoriesForMod('5% Chance to Block Spell Damage', '1')).to.deep.equal([]);
+    expect(categoriesForMod('+2% to maximum Chance to Block Attack Damage', '1')).to.deep.equal([]);
+    // Penetration is elemental damage, not a resistance.
+    expect(categoriesForMod('Damage Penetrates 7% Elemental Resistances', '1')).to.deep.equal(['elemental']);
+    expect(categoriesForMod('Damage Penetrates 7% Fire Resistance', '1')).to.deep.equal(['elemental']);
+    // Leech is not a damage mod; a reflect to attackers is physical damage but not an attack mod.
+    expect(categoriesForMod('0.5% of Fire Damage Leeched as Life', '1')).to.deep.equal([]);
+    expect(categoriesForMod('Reflects 4 Physical Damage to Melee Attackers', '1')).to.deep.equal(['physical-and-chaos']);
+    // The Elemental and Physical and Chaos groups are damage: never the resistance of that name.
+    expect(isExcludedFromCategory('+16% to all Elemental Resistances', 'elemental', '1')).to.be.true;
+    expect(isExcludedFromCategory('+10% to Chaos Resistance', 'physical-and-chaos', '1')).to.be.true;
+    expect(isExcludedFromCategory('Damage Penetrates 7% Elemental Resistances', 'elemental', '1')).to.be.false;
+    expect(categoriesForMod('+16% to all Elemental Resistances', '1')).to.deep.equal(['resistance']);
   });
 
   it('auto-fills a PoE1 "Quality (Life and Mana Modifiers)" line to its category', () => {
@@ -149,6 +191,13 @@ describe('Unit | Services | ItemResults | Enhancers | QualitySimulator | scaling
     expect(scaleNumber('32', 1.2)).to.equal('38');
     expect(scaleNumber('+14', 1.2)).to.equal('+17');
     expect(scaleNumber('12.6', 1.2)).to.equal('15.1');
+  });
+
+  it('returns a number untouched at a factor of exactly 1', () => {
+    // "0.48" would otherwise be re-rounded to "0.5" on the box's first render.
+    expect(scaleNumber('0.48', 1)).to.equal('0.48');
+    expect(scaleNumber('+14', 1)).to.equal('+14');
+    expect(scaleNumber('5.50', 1)).to.equal('5.50');
   });
 
   it('tokenises mod text, marking each number for green rendering', () => {

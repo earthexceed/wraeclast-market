@@ -53,6 +53,20 @@ const CATEGORY_PATTERNS: Record<string, RegExp[]> = {
   minion: [/minion/i],
 };
 
+// Mods that read like one of a category's — they match a pattern above, or carry the word of the
+// quality label — without being one: the catalyst does not boost them. A mod on a category's list
+// is never counted in that category. The lists come from checking every ring, amulet and jewel
+// mod against the tags each catalyst boosts (Path of Building's catalyst tags and mod data,
+// 2026-12); a miss here only leaves a mod unscaled, which is the safe side.
+const CATEGORY_EXCLUSIONS: Record<string, RegExp[]> = {
+  // "Break 12% increased Armour", "Armour Break Duration", "Fully Broken Armour" and "…% of maximum
+  // Energy Shield to your Stun Threshold" mention a defence; they are not defence mods.
+  defence: [/\bbreak\b/i, /\bbroken\b/i, /energy shield to your/i],
+  life: [/\bflask\b/i, /life loss/i],
+  mana: [/\bflask\b/i, /costs converted/i],
+  attack: [/\bincision\b/i],
+};
+
 // The PoE1 jewellery quality categories (from Catalysts). Each maps to one catalyst's mod
 // group; the grouped names (Life and Mana / Physical and Chaos) match how the in-game item
 // labels its "Quality (… Modifiers)" line, so an item's own quality auto-fills the dropdown.
@@ -73,15 +87,39 @@ export const POE1_QUALITY_CATEGORIES: QualityCategory[] = [
 // Resistance (Prismatic), which covers every "… Resistance" mod. Conservative as above.
 const POE1_CATEGORY_PATTERNS: Record<string, RegExp[]> = {
   attack: [/to attacks/i, /accuracy rating/i, /with attacks/i, /\bmelee\b/i, /attack damage/i],
-  caster: [/spell damage/i, /to spells/i, /\bspell\b/i],
+  caster: [/spell damage/i, /to spells/i, /\bspell\b/i, /cast speed/i],
   'life-and-mana': [/maximum life/i, /maximum mana/i, /life regeneration/i, /mana regeneration/i],
-  defence: [/energy shield/i, /evasion rating/i, /\barmour\b/i, /chance to block/i],
+  defence: [/energy shield/i, /evasion rating/i, /\barmour\b/i],
   resistance: [/resistance/i],
-  elemental: [/fire damage/i, /cold damage/i, /lightning damage/i, /elemental damage/i],
+  elemental: [/fire damage/i, /cold damage/i, /lightning damage/i, /elemental damage/i, /damage penetrates/i],
   attribute: [/\bstrength\b/i, /\bdexterity\b/i, /\bintelligence\b/i, /all attributes/i],
   'physical-and-chaos': [/physical damage/i, /chaos damage/i],
   critical: [/critical strike/i, /critical hit/i],
   speed: [/movement speed/i, /attack speed/i, /cast speed/i],
+};
+
+// A resistance the item grants ("+16% to all Elemental Resistances", "+10% to Chaos Resistance"),
+// as opposed to one it penetrates ("Damage Penetrates 7% Elemental Resistances").
+const RESISTANCE_BONUS = /\bto\b.*\bresistances?\b/i;
+
+// PoE1 exclusions (see CATEGORY_EXCLUSIONS). Block and spell suppression are neither Attack nor
+// Caster mods; penetration is elemental damage, not a resistance; leech, reflected damage and
+// "damage taken" are not damage mods; and the Elemental / Physical and Chaos catalysts boost
+// damage only, never the resistance of the same name.
+const POE1_CATEGORY_EXCLUSIONS: Record<string, RegExp[]> = {
+  attack: [/\bblock\b/i, /\battackers\b/i, /\bfortify\b/i],
+  caster: [/\bblock\b/i, /\bsuppress/i],
+  resistance: [/\bpenetrat/i],
+  elemental: [/\bleech/i, /reflected elemental damage/i, RESISTANCE_BONUS],
+  attribute: [/\brequirements\b/i, /\bper \d+ (?:strength|dexterity|intelligence)\b/i],
+  'physical-and-chaos': [
+    /\bleech/i,
+    /reflected physical damage/i,
+    /damage taken/i,
+    /damage reduction/i,
+    /skill gems/i,
+    RESISTANCE_BONUS,
+  ],
 };
 
 const CATEGORIES_BY_VERSION: Record<TradeSiteVersion, QualityCategory[]> = {
@@ -94,9 +132,23 @@ const PATTERNS_BY_VERSION: Record<TradeSiteVersion, Record<string, RegExp[]>> = 
   '2': CATEGORY_PATTERNS,
 };
 
-// All categories whose patterns match the mod text (order follows the version's category list).
+const EXCLUSIONS_BY_VERSION: Record<TradeSiteVersion, Record<string, RegExp[]>> = {
+  '1': POE1_CATEGORY_EXCLUSIONS,
+  '2': CATEGORY_EXCLUSIONS,
+};
+
+// Whether the mod is on the category's exclusion list: it may read like one of the category's,
+// but the catalyst does not boost it.
+export const isExcludedFromCategory = (text: string, key: string, version: TradeSiteVersion = '2'): boolean =>
+  (EXCLUSIONS_BY_VERSION[version][key] || []).some((re) => re.test(text));
+
+// All categories whose patterns match the mod text and that do not exclude it (order follows the
+// version's category list).
 export const categoriesForMod = (text: string, version: TradeSiteVersion = '2'): string[] =>
-  CATEGORIES_BY_VERSION[version].map((c) => c.key).filter((key) => PATTERNS_BY_VERSION[version][key].some((re) => re.test(text)));
+  CATEGORIES_BY_VERSION[version]
+    .map((c) => c.key)
+    .filter((key) => PATTERNS_BY_VERSION[version][key].some((re) => re.test(text)))
+    .filter((key) => !isExcludedFromCategory(text, key, version));
 
 export interface ItemQuality {
   percent: number;
@@ -188,12 +240,17 @@ export const qualityFactor = (target: number, current: number): number => (100 +
 
 const NUMBER_PATTERN = /(?<![\d.])[+\-]?\d+(?:\.\d+)?/g;
 
+// Round a scaled value the way its source token was written: one decimal if it had any, else none.
+const roundLike = (raw: string, value: number): number =>
+  raw.includes('.') ? Math.round(value * 10) / 10 : Math.round(value);
+
 // Scale one numeric token, preserving a leading "+" and the decimal precision of the input.
+// At a factor of exactly 1 the token comes back untouched: the box opens on the item's own
+// quality, and that first render must not re-round what the site printed ("0.48" stays "0.48").
 export const scaleNumber = (raw: string, factor: number): string => {
   const n = parseFloat(raw);
-  if (!Number.isFinite(n)) return raw;
-  const scaled = n * factor;
-  const rounded = raw.includes('.') ? Math.round(scaled * 10) / 10 : Math.round(scaled);
+  if (!Number.isFinite(n) || factor === 1) return raw;
+  const rounded = roundLike(raw, n * factor);
   const plus = raw.trim().startsWith('+') && rounded >= 0 ? '+' : '';
   return `${plus}${rounded}`;
 };

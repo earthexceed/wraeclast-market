@@ -142,6 +142,15 @@ describe('Unit | Services | PoeNinja | a league without prices', () => {
 
     expect(fetchPoe2).to.have.been.calledOnce;
     expect(storeRatios).to.not.have.been.called;
+
+    // … for the one minute of a failed request, not the five of a league without prices.
+    clock.tick(ONE_MINUTE - 1);
+    await service.fetchExaltedRatiosFor('poe2/Standard');
+    expect(fetchPoe2).to.have.been.calledOnce;
+
+    clock.tick(1);
+    await service.fetchExaltedRatiosFor('poe2/Standard');
+    expect(fetchPoe2).to.have.been.calledTwice;
   });
 
   it('keeps asking for the other leagues', async () => {
