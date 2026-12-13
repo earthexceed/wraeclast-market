@@ -1,13 +1,47 @@
+// Seven class portraits to a row: Path of Exile 2 has 27 ascendancies since
+// 1.0, and six to a row made a fifth row that an ordinary screen has no room
+// for. A tile is wide enough for the longest one-word name ("Chronomancer").
+$ascendancy-columns: 7;
+$ascendancy-tile-width: 96px;
+$icon-gap: 8px;
+$ascendancy-grid-width: $ascendancy-columns * $ascendancy-tile-width +
+  ($ascendancy-columns - 1) * $icon-gap;
+// On a screen too low for the form the modal's body scrolls, and its scrollbar
+// takes its width out of the grid: without room set aside for it a column
+// would drop to the next row exactly when height is short.
+$scrollbar-allowance: 20px;
+$modal-surface: #141414; // the modal's own colour, without its transparency
+
+.modal {
+  // The grid, the modal's own padding (20px on each side), the scrollbar.
+  --bt-modal-width: #{$ascendancy-grid-width + 40px + $scrollbar-allowance};
+}
+
+// Save stays in view while the icons scroll underneath it. The bar is opaque
+// (a Save that cannot be pressed yet is see-through) and reaches 10px above
+// the button, into the form's own 15px gap, so nothing touches the button;
+// its shadow softens the edge within the 5px of gap that are left.
+.actions {
+  display: grid;
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  padding-top: 10px;
+  margin-top: -10px;
+  background-color: $modal-surface;
+  box-shadow: 0 -2px 3px $modal-surface;
+}
+
 .icon-options {
   display: grid;
-  grid-gap: 8px;
+  grid-gap: $icon-gap;
 
   + .icon-options {
     margin-top: 14px;
   }
 
   &.with-ascendancies {
-    grid-template-columns: repeat(auto-fill, 92px);
+    grid-template-columns: repeat(auto-fill, $ascendancy-tile-width);
     // Equal-height rows so a wrapped two-line name never makes its row taller
     // than its neighbours — keeps the whole grid on a clean baseline.
     grid-auto-rows: 1fr;

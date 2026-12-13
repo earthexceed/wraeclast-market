@@ -11,10 +11,45 @@
   position: static;
 }
 
+// Every modal of the extension is one of these: the overlay covers the
+// viewport and lays the dialog out in a column, between two gaps.
+//   - With room to spare the dialog sits a fifth of the way down the screen,
+//     as it always has.
+//   - A dialog too tall for that is centred instead.
+//   - One taller than the screen stops $modal-viewport-margin from its edges:
+//     the modal component caps its own height at that and scrolls inside
+//     (pods/components/modal).
+// The dialog used to be placed at `top: 20%` whatever its height, while its
+// height was capped against the whole viewport — so the lower fifth of a tall
+// dialog (the folder form's last class portraits and its Save button) lay
+// below the screen, where nothing could scroll to it.
+$modal-top-gap: calc(20vh - #{$modal-viewport-margin});
+
+.ember-modal-wrapper.emd-static.emd-wrapper-target-attachment-center .ember-modal-overlay {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: $modal-viewport-margin;
+
+  // The two gaps are all that gives way in the column. Both start a fifth of
+  // the viewport tall; spare room goes to the lower one only, and short of
+  // room they shrink together.
+  &::before,
+  &::after {
+    content: '';
+    flex: 0 1 $modal-top-gap;
+  }
+
+  &::after {
+    flex-grow: 1;
+  }
+}
+
 .ember-modal-wrapper.emd-static.emd-wrapper-target-attachment-center .ember-modal-dialog {
-  top: 20%;
-  left: 50%;
-  transform: translate(-50%, 0);
+  position: relative;
+  flex: 0 0 auto;
+  max-width: 100%;
 }
 
 .ember-modal-wrapper.emd-animatable.emd-wrapper-target-attachment-center {

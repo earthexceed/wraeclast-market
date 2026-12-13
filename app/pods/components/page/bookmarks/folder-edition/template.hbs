@@ -1,6 +1,7 @@
 <Modal
   @title={{t "page.bookmarks.folder-edition.modal-title"}}
   @onClose={{fn @onCancel}}
+  local-class="modal"
 >
   <Form::Container
     @submitTask={{@submitTask}}
@@ -48,11 +49,13 @@
       </ul>
     </Form::Field>
 
-    <Button
-      type="submit"
-      @theme="gold"
-      @label={{t "page.bookmarks.folder-edition.save"}}
-      @icon="save"
-    />
+    <div local-class="actions">
+      <Button
+        type="submit"
+        @theme="gold"
+        @label={{t "page.bookmarks.folder-edition.save"}}
+        @icon="save"
+      />
+    </div>
   </Form::Container>
 </Modal>

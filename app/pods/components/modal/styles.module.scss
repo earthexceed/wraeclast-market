@@ -1,11 +1,14 @@
 .container {
   display: flex;
   flex-direction: column;
-  width: 650px;
-  max-width: calc(100vw - 40px);
+  // A form that needs more room sets --bt-modal-width on its <Modal>.
+  width: var(--bt-modal-width, 650px);
+  max-width: calc(100vw - #{2 * $modal-viewport-margin});
   // Stay within the viewport so tall content (e.g. the icon picker) scrolls
-  // internally instead of pushing the Save button off-screen.
-  max-height: calc(100vh - 40px);
+  // internally instead of pushing the Save button off-screen. The overlay
+  // places the dialog so that this height always fits
+  // (styles/vendor/_ember-modal-dialog).
+  max-height: calc(100vh - #{2 * $modal-viewport-margin});
   padding: 20px;
   background-color: rgba(#141414, 0.8);
   color: $white;
