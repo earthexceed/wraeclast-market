@@ -2,7 +2,7 @@
 
 ## New in 2.8.1 🆕
 
-- **Bookmark folder icons for the new classes** — the Duelist's Master at Arms and Knight, the Shadow's Assassin and Infiltrator.
+- **Bookmark folder icons for the new classes** — the Duelist's Master at Arms and Knight, the Shadow's Assassin and Infiltrator. The folder window shows seven portraits to a row and always fits the screen.
 - **Copy for CoE** now keeps fractured, crafted and desecrated mods, and no longer marks an item as corrupted because one of its mods mentions the word.
 - **Roll quality %** is right on jewellery with Defence, Attribute, Caster or Minion catalyst quality — the boosted values no longer read too high — and mods that only sound like the quality's group (Armour Break under Defence; on PoE 1, resistances under Elemental quality) are left alone.
 - **Quality simulator**: Path of Exile 2 ring presets stop at 50%, the game's cap on an item's quality.

@@ -51,6 +51,20 @@ $modal-surface: #141414; // the modal's own colour, without its transparency
   &.with-items {
     grid-template-columns: repeat(auto-fill, 50px);
   }
+
+  // An icon takes its place before its file has loaded. The modal is centred
+  // by its height, so without this it opened at the height of a form without
+  // pictures and moved up a frame later. `auto` keeps a file's own proportions
+  // once it is there (portraits are 90x70 or 135x105, the other icons square).
+  &.with-ascendancies .icon-option-image {
+    // stylelint-disable-next-line property-no-unknown
+    aspect-ratio: auto 9 / 7;
+  }
+
+  &.with-items .icon-option-image {
+    // stylelint-disable-next-line property-no-unknown
+    aspect-ratio: auto 1 / 1;
+  }
 }
 
 .icon-option {

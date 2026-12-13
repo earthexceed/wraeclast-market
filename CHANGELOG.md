@@ -29,6 +29,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- **The bookmark folder window fits the screen** — with the new class portraits, the window that
+  opens on *New folder* (or when you edit a folder) became taller than an ordinary screen has room
+  for below the spot it was placed at: its last row of portraits and the Save button ended up
+  under the bottom edge, out of reach. On a low screen (a 768-pixel laptop) that already happened
+  before the new portraits. Every window of the toolkit now stays inside the browser window — in
+  its usual place when there is room, centred when there is not, and scrolling inside when the
+  screen is lower than the window itself. The folder window shows seven portraits to a row, so
+  the PoE2 ascendancies take four rows as before, and its Save button stays in view while the
+  icons scroll.
 - **Copy for Craft of Exile keeps fractured, crafted and desecrated mods** — these were left out
   of the copied item, so Craft of Exile showed open prefix / suffix slots the item does not have.
   Fractured mods are more common in 1.0: the league's Forgemark crafting and Essence of the Breach
