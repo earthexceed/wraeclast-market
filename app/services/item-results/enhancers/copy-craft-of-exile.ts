@@ -10,6 +10,7 @@ import FlashMessages from 'ember-cli-flash/services/flash-messages';
 // Utilities
 import {buildGameIcon} from 'better-trading/utilities/game-icon';
 import {getCopyBar} from 'better-trading/utilities/copy-bar';
+import {isCorrupted} from 'better-trading/utilities/corruption';
 import {isPobImportable} from 'better-trading/services/item-results/enhancers/copy-item';
 
 const COPIED_FEEDBACK_MS = 1500;
@@ -25,6 +26,77 @@ const ANVIL_ICON_PATH =
 // (e.g. "+1 Prefix Modifier allowed", "-1 Suffix Modifier allowed" from corruption). A single one
 // is enough to disable the CoE button — copying would import a broken item.
 const UNSUPPORTED_MOD_PATTERN = /[+\-]\s*\d+\s+(?:Prefix|Suffix)\s+Modifiers?\s+allowed/i;
+
+// The rows that hold one of the item's prefix / suffix slots. The trade sites class a mod row by
+// what the mod is: a plain affix is `--explicit`, while a fractured, crafted or desecrated affix
+// carries only its own class. All of them go into the item text — leaving the locked ones out
+// would show Craft of Exile free affix slots the item does not have. One selector list keeps the
+// card's order, and a row that carries two of the classes still comes once.
+const AFFIX_ROW_SELECTOR = '.item-mod--explicit, .item-mod--fractured, .item-mod--crafted, .item-mod--desecrated';
+const IMPLICIT_ROW_SELECTOR = '.item-mod--implicit';
+
+// Reconstructs the in-game Ctrl+C item text from the rendered trade card, in the section
+// layout Craft of Exile's PoE2 importer parses (verified against its parser): rarity + name
+// + base, then "--------"-separated blocks for quality, item level, implicit and affix mods,
+// and a final Corrupted line. Mod text is read from each mod's value span (the clean text,
+// without the tier-range label), which matches CoE's mod database wording. Network-free.
+// Exported for tests.
+export const buildCraftOfExileText = (popup: HTMLElement): string | null => {
+  const headerLines = Array.from(popup.querySelectorAll<HTMLElement>('.item-popup__header-line'))
+    .map((el) => (el.textContent || '').trim())
+    .filter(Boolean);
+  if (headerLines.length === 0) return null;
+
+  // Each mod line must be preceded by a "{ <Type> Modifier }" annotation for Craft of Exile's
+  // importer to recognise + match it — verified live: without it CoE loads the base but zero
+  // mods (the "advanced"/Ctrl+Alt+C item format CoE asks for). CoE doesn't validate the type,
+  // but we set Prefix/Suffix (from the affix's P#/S# tier label) / Implicit where known so the
+  // imported item reads correctly. Plain rolled values are enough — no value ranges needed.
+  const annotatedMods = (rowSelector: string, fixedType: string | null): string[] =>
+    Array.from(popup.querySelectorAll<HTMLElement>(rowSelector))
+      .map((row) => {
+        const valueSpan = row.querySelector<HTMLElement>('[data-field^="stat."]');
+        const text = valueSpan ? (valueSpan.textContent || '').replace(/\s+/g, ' ').trim() : '';
+        if (!text) return '';
+        let type = fixedType;
+        if (!type) {
+          const label = (row.querySelector<HTMLElement>('.lc.l')?.textContent || '').trim();
+          type = label.charAt(0).toUpperCase() === 'S' ? 'Suffix' : 'Prefix';
+        }
+        return `{ ${type} Modifier }\n${text}`;
+      })
+      .filter(Boolean);
+
+  const affixes = annotatedMods(AFFIX_ROW_SELECTOR, null);
+  const implicits = annotatedMods(IMPLICIT_ROW_SELECTOR, 'Implicit');
+
+  // 2 header lines = a named item (name + base): treat as Rare (the common, craftable case).
+  // 1 line is a bare base (Normal) — or a Magic name; either way the line is the base to match.
+  const rarity = headerLines.length >= 2 ? 'Rare' : affixes.length ? 'Magic' : 'Normal';
+  const name = headerLines.length >= 2 ? headerLines[0] : '';
+  const base = headerLines.length >= 2 ? headerLines[1] : headerLines[0];
+
+  const numberFrom = (selector: string): string => {
+    const el = popup.querySelector<HTMLElement>(selector);
+    const match = el && (el.textContent || '').match(/\d+/);
+    return match ? match[0] : '';
+  };
+  const itemLevel = numberFrom('[data-field="ilvl"]');
+  const quality = numberFrom('[data-field="quality"]');
+  // The item's own red "Corrupted" / "Twice Corrupted" line, not the word anywhere on the card:
+  // mods such as "Corrupted Blood cannot be inflicted on you" sit on items that are not corrupted.
+  const corrupted = isCorrupted(popup);
+
+  const sections: string[][] = [];
+  sections.push([`Rarity: ${rarity}`, name, base].filter(Boolean));
+  if (quality) sections.push([`Quality: +${quality}% (augmented)`]);
+  if (itemLevel) sections.push([`Item Level: ${itemLevel}`]);
+  if (implicits.length) sections.push(implicits);
+  if (affixes.length) sections.push(affixes);
+  if (corrupted) sections.push(['Corrupted']);
+
+  return sections.map((lines) => lines.join('\n')).join('\n--------\n');
+};
 
 export default class CopyCraftOfExile extends Service implements ItemResultsEnhancerService {
   @service('intl')
@@ -101,73 +173,13 @@ export default class CopyCraftOfExile extends Service implements ItemResultsEnha
       return;
     }
 
-    const text = this.buildCraftOfExileText(itemPopup);
+    const text = buildCraftOfExileText(itemPopup);
     if (text && this.copyText(text)) {
       this.showCopiedFeedback(button);
     } else {
       this.flashMessages.alert(this.intl.t('item-results.copy-craft-of-exile.error'));
     }
   };
-
-  // Reconstructs the in-game Ctrl+C item text from the rendered trade card, in the section
-  // layout Craft of Exile's PoE2 importer parses (verified against its parser): rarity + name
-  // + base, then "--------"-separated blocks for quality, item level, enchant/implicit/explicit
-  // mods, and a final Corrupted line. Mod text is read from each mod's value span (the clean
-  // text, without the tier-range label), which matches CoE's mod database wording. Network-free.
-  private buildCraftOfExileText(popup: HTMLElement): string | null {
-    const headerLines = Array.from(popup.querySelectorAll<HTMLElement>('.item-popup__header-line'))
-      .map((el) => (el.textContent || '').trim())
-      .filter(Boolean);
-    if (headerLines.length === 0) return null;
-
-    // Each mod line must be preceded by a "{ <Type> Modifier }" annotation for Craft of Exile's
-    // importer to recognise + match it — verified live: without it CoE loads the base but zero
-    // mods (the "advanced"/Ctrl+Alt+C item format CoE asks for). CoE doesn't validate the type,
-    // but we set Prefix/Suffix (from the affix's P#/S# tier label) / Implicit where known so the
-    // imported item reads correctly. Plain rolled values are enough — no value ranges needed.
-    const annotatedMods = (rowSelector: string, fixedType: string | null): string[] =>
-      Array.from(popup.querySelectorAll<HTMLElement>(rowSelector))
-        .map((row) => {
-          const valueSpan = row.querySelector<HTMLElement>('[data-field^="stat."]');
-          const text = valueSpan ? (valueSpan.textContent || '').replace(/\s+/g, ' ').trim() : '';
-          if (!text) return '';
-          let type = fixedType;
-          if (!type) {
-            const label = (row.querySelector<HTMLElement>('.lc.l')?.textContent || '').trim();
-            type = label.charAt(0).toUpperCase() === 'S' ? 'Suffix' : 'Prefix';
-          }
-          return `{ ${type} Modifier }\n${text}`;
-        })
-        .filter(Boolean);
-
-    const explicits = annotatedMods('.item-mod--explicit', null);
-    const implicits = annotatedMods('.item-mod--implicit', 'Implicit');
-
-    // 2 header lines = a named item (name + base): treat as Rare (the common, craftable case).
-    // 1 line is a bare base (Normal) — or a Magic name; either way the line is the base to match.
-    const rarity = headerLines.length >= 2 ? 'Rare' : explicits.length ? 'Magic' : 'Normal';
-    const name = headerLines.length >= 2 ? headerLines[0] : '';
-    const base = headerLines.length >= 2 ? headerLines[1] : headerLines[0];
-
-    const numberFrom = (selector: string): string => {
-      const el = popup.querySelector<HTMLElement>(selector);
-      const match = el && (el.textContent || '').match(/\d+/);
-      return match ? match[0] : '';
-    };
-    const itemLevel = numberFrom('[data-field="ilvl"]');
-    const quality = numberFrom('[data-field="quality"]');
-    const corrupted = /\bcorrupted\b/i.test(popup.textContent || '');
-
-    const sections: string[][] = [];
-    sections.push([`Rarity: ${rarity}`, name, base].filter(Boolean));
-    if (quality) sections.push([`Quality: +${quality}% (augmented)`]);
-    if (itemLevel) sections.push([`Item Level: ${itemLevel}`]);
-    if (implicits.length) sections.push(implicits);
-    if (explicits.length) sections.push(explicits);
-    if (corrupted) sections.push(['Corrupted']);
-
-    return sections.map((lines) => lines.join('\n')).join('\n--------\n');
-  }
 
   // Copies a plain string via a throwaway textarea + execCommand — synchronous, so it stays
   // inside the click's user gesture, and it doesn't disturb the user's current selection for long.

@@ -14,6 +14,9 @@ export enum ItemResultsType {
 
 export interface ItemResultsParsedItem {
   price: {
+    // The currency's id on the trade site ("chaos", "exalted", …): the same in every language.
+    currencyId: string | null;
+    // The currency's displayed name, slugified ("chaos-orb"): English pages only.
     currencySlug: string | null;
     value: number | null;
   };

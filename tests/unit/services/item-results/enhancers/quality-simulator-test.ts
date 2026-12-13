@@ -30,9 +30,13 @@ describe('Unit | Services | ItemResults | Enhancers | QualitySimulator | jewelle
     expect(jewelleryKind(row('Spear'))).to.equal(null);
   });
 
-  it('sizes preset percentages to each kind cap in +20% milestones (amulet 40, ring 60)', () => {
+  it('sizes preset percentages to each kind cap (amulet 40, ring 50: the hard cap on item quality)', () => {
     expect(presetPercents('amulet', null)).to.deep.equal([0, 20, 40]);
-    expect(presetPercents('ring', null)).to.deep.equal([0, 20, 40, 60]);
+    expect(presetPercents('ring', null)).to.deep.equal([0, 20, 40, 50]);
+  });
+
+  it('keeps the quality of a ring that sits above the cap as its own preset', () => {
+    expect(presetPercents('ring', 60)).to.deep.equal([0, 20, 40, 50, 60]);
   });
 
   it('inserts the item current quality as a preset when it is not already one', () => {
@@ -212,7 +216,7 @@ describe('Unit | Services | ItemResults | Enhancers | QualitySimulator | enhance
 
   beforeEach(function () {
     service = this.owner.lookup('service:item-results/enhancers/quality-simulator');
-    // These cases assert PoE2 behaviour (per-element categories, 40/60 caps); pin the version so
+    // These cases assert PoE2 behaviour (per-element categories, 40/50 caps); pin the version so
     // they don't depend on the test env's path (which parses to PoE1). Same singleton the service
     // injects, so the override is seen by enhance().
     const tradeLocation = this.owner.lookup('service:trade-location');

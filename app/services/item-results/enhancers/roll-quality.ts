@@ -1,9 +1,13 @@
 // Vendor
-import Service from '@ember/service';
+import Service, {inject as service} from '@ember/service';
 import window from 'ember-window-mock';
 
 // Types
 import {ItemResultsEnhancerService} from 'better-trading/types/item-results';
+import TradeLocation from 'better-trading/services/trade-location';
+
+// Utilities
+import {categoriesForMod, parseItemQuality} from 'better-trading/services/item-results/enhancers/quality-simulator';
 
 // Shows each rolled affix's "roll quality" — where its value sits in the tier's min—max range —
 // as a coloured % badge beside the tier label (like PoE Overlay). Fully network-free: the range is
@@ -30,7 +34,18 @@ interface ValueRange {
   max: number;
 }
 
+// An item's catalyst quality: how much, the words of its "(… Modifiers)" label, and the quality
+// simulator's category key for that label (null when the label is not one of its categories).
+interface CategoryQuality {
+  percent: number;
+  words: string[];
+  category: string | null;
+}
+
 export default class RollQuality extends Service implements ItemResultsEnhancerService {
+  @service('trade-location')
+  tradeLocation: TradeLocation;
+
   slug = 'roll-quality';
 
   enhance(itemElement: HTMLElement): void {
@@ -119,26 +134,34 @@ export default class RollQuality extends Service implements ItemResultsEnhancerS
   }
 
   // The item's catalyst quality, e.g. "Quality (Physical Modifiers): +40%" → {percent: 40, words:
-  // ["Physical"]}. Jewellery mod values are DISPLAYED already boosted by this (the tier ranges are
-  // base), so a matching mod's value must be divided back down. Returns null when there's no
-  // category quality (0%, or a plain "Quality: +N%" with no "(… Modifiers)" tag).
-  private readItemQuality(itemElement: HTMLElement): {percent: number; words: string[]} | null {
+  // ["Physical"], category: "physical"}. Jewellery mod values are DISPLAYED already boosted by this
+  // (the tier ranges are base), so a matching mod's value must be divided back down. Returns null
+  // when there's no category quality (0%, or a plain "Quality: +N%" with no "(… Modifiers)" tag).
+  private readItemQuality(itemElement: HTMLElement): CategoryQuality | null {
     const text = itemElement.querySelector('.item-property span[data-field="quality"]')?.textContent || '';
     const percent = parseInt((text.match(/(\d+)\s*%/) || [])[1] || '0', 10);
     if (!percent) return null;
     const label = (text.match(/\(([^)]+?)\s*Modifiers?\)/i) || [])[1] || '';
     const words = label.split(/[^A-Za-z]+/).filter((word) => word && word.toLowerCase() !== 'and');
-    return words.length ? {percent, words} : null;
+    if (!words.length) return null;
+
+    const category = parseItemQuality(itemElement, this.tradeLocation.version)?.category || null;
+    return {percent, words, category};
   }
 
   // How much to divide a mod's displayed value by to recover its pre-quality (base) value: 1 unless
-  // the item has category quality AND the mod is in that category — detected by the mod text
-  // containing the category word (e.g. "Physical"), which covers "Adds … Physical Damage" and
-  // "Leech …% of Physical Attack Damage" alike.
-  private qualityDivisor(quality: {percent: number; words: string[]} | null, valueText: string): number {
+  // the item has category quality AND the mod is in that category. A mod is in the category when
+  // its text names it (e.g. "Physical", which covers "Adds … Physical Damage" and "Leech …% of
+  // Physical Attack Damage" alike) or when the quality simulator files it there — most categories
+  // are never named by their mods: Defence is "Energy Shield" / "Evasion Rating" / "Armour",
+  // Attribute is "Strength", Caster is "Spell Damage". Without the second test those mods were
+  // measured boosted against a base range, which inflated the % up to a false over-roll.
+  private qualityDivisor(quality: CategoryQuality | null, valueText: string): number {
     if (!quality) return 1;
-    const scaled = quality.words.some((word) => new RegExp(`\\b${word}\\b`, 'i').test(valueText));
-    return scaled ? 1 + quality.percent / 100 : 1;
+    const named = quality.words.some((word) => new RegExp(`\\b${word}\\b`, 'i').test(valueText));
+    const filed =
+      quality.category !== null && categoriesForMod(valueText, this.tradeLocation.version).includes(quality.category);
+    return named || filed ? 1 + quality.percent / 100 : 1;
   }
 
   // Average roll position across the value(s). The lower bound is clamped to 0, but NOT the upper:

@@ -24,6 +24,10 @@ const POE1_REFERENCE_SLUGS = ['divine-orb', 'chaos-orb'];
 // Below this magnitude we keep one decimal of precision, otherwise round to int.
 const POE2_DECIMAL_THRESHOLD = 10;
 
+// The key, within the ratios, of the currency that has this id — or null.
+const keyOfCurrencyId = (ratios: Poe2CurrencyData, currencyId: string | null): string | null =>
+  (currencyId && Object.keys(ratios).find((key) => ratios[key].id === currencyId)) || null;
+
 export default class EquivalentPricings extends Service implements ItemResultsEnhancerService {
   @service('poe-ninja')
   poeNinja: PoeNinja;
@@ -64,7 +68,7 @@ export default class EquivalentPricings extends Service implements ItemResultsEn
   // eslint-disable-next-line complexity
   enhance(itemElement: HTMLElement, {price}: ItemResultsParsedItem) {
     if (this.poe2Ratios) {
-      this.enhancePoe2PricedItem(itemElement, price);
+      this.enhancePoe2PricedItem(itemElement, price, this.poe2Ratios);
       return;
     }
 
@@ -126,17 +130,30 @@ export default class EquivalentPricings extends Service implements ItemResultsEn
     pricingContainerElement.append(this.renderNormalizedCurrencyEquivalence(roundNormalizedCurrencyValue));
   }
 
-  // eslint-disable-next-line complexity
-  private enhancePoe2PricedItem(itemElement: HTMLElement, price: ItemResultsParsedItem['price']) {
-    if (!this.poe2Ratios) return;
+  // The key of the currency a price is in, within the ratios (the slug of its English name), or
+  // null when poe.ninja has no rate for it. On PoE2 the currency is looked up by its id first:
+  // poe.ninja uses the trade site's own currency ids there, and the id — unlike the name printed
+  // beside the price — is the same in every language of the site. The name is the fallback (a
+  // price without an icon, ratios cached without ids) and the only key used on PoE1.
+  private pricedCurrencyKey(ratios: Poe2CurrencyData, price: ItemResultsParsedItem['price']): string | null {
+    const keyOfId = this.tradeLocation.version === '2' ? keyOfCurrencyId(ratios, price.currencyId) : null;
+    if (keyOfId) return keyOfId;
 
+    return price.currencySlug && ratios[price.currencySlug] ? price.currencySlug : null;
+  }
+
+  private enhancePoe2PricedItem(
+    itemElement: HTMLElement,
+    price: ItemResultsParsedItem['price'],
+    ratios: Poe2CurrencyData
+  ) {
     const pricingContainerElement = itemElement.querySelector<HTMLDivElement>('.price');
-    if (!pricingContainerElement || !price.currencySlug || !price.value) return;
+    if (!pricingContainerElement || !price.value) return;
 
-    const pricedCurrency = this.poe2Ratios[price.currencySlug];
-    if (!pricedCurrency) return;
+    const pricedKey = this.pricedCurrencyKey(ratios, price);
+    if (!pricedKey) return;
 
-    const itemValueInReference = price.value * pricedCurrency.value;
+    const itemValueInReference = price.value * ratios[pricedKey].value;
 
     // Collect the equivalences in their own block so they read as a separate
     // "≈ X = Y = Z" group on its own line, instead of chaining onto the trade
@@ -149,9 +166,9 @@ export default class EquivalentPricings extends Service implements ItemResultsEn
 
     this.referenceSlugs.forEach((referenceSlug) => {
       const equivalenceElement = this.buildPoe2Equivalence(
-        this.poe2Ratios as Poe2CurrencyData,
+        ratios,
         referenceSlug,
-        price.currencySlug,
+        pricedKey,
         itemValueInReference,
         group.childElementCount === 0 ? '≈' : '='
       );

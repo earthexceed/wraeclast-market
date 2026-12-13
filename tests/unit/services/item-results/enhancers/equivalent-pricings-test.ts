@@ -80,7 +80,92 @@ describe('Unit | Services | ItemResults | Enhancers | EquivalentPricings', () =>
 
       const priceElement = resultsContainer.querySelector('.details .price') as HTMLDivElement;
       // priced at 1 Divine (=200 reference units): show Exalted, Chaos, Annulment, skip Divine
-      expect(priceElement.innerText.trim()).to.equal('Exact Price: 1×Divine Orb=200×=400×=20×');
+      expect(priceElement.innerText.trim()).to.equal('Exact Price: 1×Divine Orb≈200×=400×=20×');
+    });
+
+    describe('a price on a Path of Exile 2 page', () => {
+      const RATIOS_WITH_IDS = {
+        'exalted-orb': {value: 1, icon: 'https://cdn/exalted.png', id: 'exalted'},
+        'divine-orb': {value: 200, icon: 'https://cdn/divine.png', id: 'divine'},
+        'chaos-orb': {value: 0.5, icon: 'https://cdn/chaos.png', id: 'chaos'},
+        'orb-of-annulment': {value: 10, icon: 'https://cdn/annul.png', id: 'annul'},
+      };
+      // The sample's price is `<img alt="exa" title="exa"><span>Divine Orb</span>`.
+      const priceMarkup = (id: string, name: string) =>
+        FlushDivineElement.replace(
+          'alt="exa" title="exa"><span>Divine Orb</span>',
+          `alt="${id}" title="${id}"><span>${name}</span>`
+        );
+
+      const enhanced = (markup: string): string => {
+        resultsContainer.insertAdjacentHTML('afterbegin', markup);
+        const itemElement = resultsContainer.querySelector('div') as HTMLDivElement;
+        service.enhance(itemElement, itemElementService.parseElement(itemElement));
+
+        return (resultsContainer.querySelector('.details .price') as HTMLDivElement).innerText.trim();
+      };
+
+      beforeEach(function () {
+        const tradeLocation = this.owner.lookup('service:trade-location');
+        Object.defineProperty(tradeLocation, 'version', {value: '2', configurable: true});
+        service.chaosRatios = null;
+        service.poe2Ratios = RATIOS_WITH_IDS;
+      });
+
+      it('should read the currency id of the price', () => {
+        resultsContainer.insertAdjacentHTML('afterbegin', priceMarkup('divine', 'Divine Orb'));
+        const {price} = itemElementService.parseElement(resultsContainer.querySelector('div') as HTMLDivElement);
+
+        expect(price.currencyId).to.equal('divine');
+        expect(price.currencySlug).to.equal('divine-orb');
+      });
+
+      it('should convert a price whose currency name is not in English, by the currency id', () => {
+        // 1 Divine (= 200 reference units): Exalted, Chaos, Annulment — and no Divine pill.
+        expect(enhanced(priceMarkup('divine', 'Göttliche Sphäre'))).to.equal(
+          'Exact Price: 1×Göttliche Sphäre≈200×=400×=20×'
+        );
+      });
+
+      it('should trust the id over the name', () => {
+        // 1 Exalted: Divine is under 0.1 and gets no pill, Chaos and Annulment do.
+        expect(enhanced(priceMarkup('exalted', 'Divine Orb'))).to.equal('Exact Price: 1×Divine Orb≈2×=0.1×');
+      });
+
+      it('should fall back to the name when the id is unknown or the ratios carry no ids', () => {
+        expect(enhanced(priceMarkup('some-new-id', 'Divine Orb'))).to.equal('Exact Price: 1×Divine Orb≈200×=400×=20×');
+
+        resultsContainer.innerHTML = '';
+        service.poe2Ratios = {
+          'exalted-orb': {value: 1, icon: 'https://cdn/exalted.png'},
+          'divine-orb': {value: 200, icon: 'https://cdn/divine.png'},
+        };
+        expect(enhanced(priceMarkup('divine', 'Divine Orb'))).to.equal('Exact Price: 1×Divine Orb≈200×');
+      });
+
+      it('should show nothing for a currency poe.ninja has no rate for', () => {
+        expect(enhanced(priceMarkup('mirror', 'Mirror of Kalandra'))).to.equal('Exact Price: 1×Mirror of Kalandra');
+      });
+    });
+
+    it('should not use the currency id on a Path of Exile 1 page', function () {
+      // Path of Exile 1 ids are not poe.ninja's: there the sample's "exa" must stay unused.
+      service.chaosRatios = null;
+      service.poe2Ratios = {
+        'exalted-orb': {value: 1, icon: 'https://cdn/exalted.png', id: 'exa'},
+        'divine-orb': {value: 200, icon: 'https://cdn/divine.png', id: 'divine'},
+        'chaos-orb': {value: 0.5, icon: 'https://cdn/chaos.png', id: 'chaos'},
+      };
+      const tradeLocation = this.owner.lookup('service:trade-location');
+      Object.defineProperty(tradeLocation, 'version', {value: '1', configurable: true});
+
+      resultsContainer.insertAdjacentHTML('afterbegin', FlushDivineElement);
+      const itemElement = resultsContainer.querySelector('div') as HTMLDivElement;
+      service.enhance(itemElement, itemElementService.parseElement(itemElement));
+
+      // Priced by its name, Divine Orb (= 200): Exalted and Chaos pills, not "1 Exalted = …".
+      const priceElement = resultsContainer.querySelector('.details .price') as HTMLDivElement;
+      expect(priceElement.innerText.trim()).to.equal('Exact Price: 1×Divine Orb≈200×=400×');
     });
 
     it('should also display the non-chaos fraction if the result is not flush', () => {

@@ -133,14 +133,18 @@ export const jewelleryKind = (root: Element): JewelleryKind | null =>
 
 export const isJewellery = (root: Element): boolean => jewelleryKind(root) !== null;
 
-// Quality caps. PoE2 (verified on poe2db): base jewellery quality caps at 20%; "Essence of the
-// Breach" adds "+20% to Maximum Quality" to a ring OR amulet (→ 40%), and a Breach Ring's
-// implicit adds a further +20% (→ ring 60%). PoE1 jewellery quality (from Catalysts) caps at
-// 20% for both rings and amulets. The presets are those milestones.
+// Quality caps. PoE2: base jewellery quality caps at 20%; "Essence of the Breach" adds "+20% to
+// Maximum Quality" to a ring OR amulet (→ 40%), and a Breach Ring's implicit adds +20% of its own.
+// Those add up to 60% on a ring, but an item's own quality has a hard cap — 50% since PoE2 1.0
+// ("The hard cap on item quality is now 50% (previously 40%)") — so 50% is where a ring ends.
+// PoE1 jewellery quality (from Catalysts) caps at 20% for both rings and amulets. The presets
+// are those milestones.
+/* eslint-disable no-magic-numbers */
 const PRESET_PERCENTS: Record<TradeSiteVersion, Record<JewelleryKind, number[]>> = {
   '1': {amulet: [0, 10, 20], ring: [0, 10, 20]},
-  '2': {amulet: [0, 20, 40], ring: [0, 20, 40, 60]},
+  '2': {amulet: [0, 20, 40], ring: [0, 20, 40, 50]},
 };
+/* eslint-enable no-magic-numbers */
 
 // Quick-pick percentages for an item: its kind's caps, plus the item's own current quality
 // (so option-B can pre-select a non-round existing value like 12%), sorted + de-duped.
@@ -301,7 +305,7 @@ export default class QualitySimulator extends Service implements ItemResultsEnha
     if (itemQuality && itemQuality.category) select.value = itemQuality.category;
     let selected = itemQuality ? itemQuality.percent : 0;
 
-    // Quick-pick percentage buttons sized to the item's real cap (PoE2 amulet 40 / ring 60,
+    // Quick-pick percentage buttons sized to the item's real cap (PoE2 amulet 40 / ring 50,
     // PoE1 20), plus the current quality if it isn't already one of them.
     const presets = window.document.createElement('span');
     presets.className = 'bt-qs-presets';

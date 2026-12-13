@@ -27,7 +27,7 @@ FEATURES
 
 • Per-mod "Not" exclude — every mod row also gets a small Ø button: click it and that mod is instantly added to the search's Not group and the search re-runs in place (no Apply needed); click again to un-exclude. Excluded mods glow red and stay marked across re-runs. Works on "Allocates …" notables (e.g. Megalomaniac) and Mutated mods too — require or exclude specific passives right from the results.
 
-• Quality simulator (rings & amulets) — pick a quality category and a quality %, and the affected mods rescale live in green so you can see the item at any quality. On PoE 2 it uses the Breach-catalyst categories with presets sized to the real caps (amulet up to 40%, ring up to 60% via a Breach Ring + Essence of the Breach); on PoE 1 it uses the Catalyst groups (Attack, Life and Mana, Resistance, …) with the 20% cap.
+• Quality simulator (rings & amulets) — pick a quality category and a quality %, and the affected mods rescale live in green so you can see the item at any quality. On PoE 2 it uses the Breach-catalyst categories with presets sized to the real caps (amulet up to 40%, ring up to 50% — the game's cap on an item's quality); on PoE 1 it uses the Catalyst groups (Attack, Life and Mana, Resistance, …) with the 20% cap.
 
 • Quality projection (weapons & armour) — see weapon Physical Damage and armour defences projected to 20% quality for at-a-glance comparison.
 

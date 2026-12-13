@@ -19,7 +19,7 @@ A browser extension that enhances the trade site experience for Path of Exile an
 - **Copy for CoE** — one-click export an item to import into [Craft of Exile](https://www.craftofexile.com/) (PoE 2)
 - **Roll quality %** — each rolled prefix/suffix shows how high it rolled within its tier range, as a colour-graded pill beside the item (**red → green**; **rainbow** for corrupted over-rolls). Network-free — read straight from the trade card
 - **Corrupted quick-filter** — corrupted items get a 3-state **Any / Yes / No** toggle below the Corrupted line that sets the search's *Corrupted* (or *Twice Corrupted*) filter and re-runs in place
-- **Quality simulator** (PoE 1 & 2) — preview how catalyst quality scales ring & amulet mods, live (PoE 2 Breach catalysts up to 40/60%; PoE 1 catalysts up to 20%); hidden on corrupted items (quality is locked)
+- **Quality simulator** (PoE 1 & 2) — preview how catalyst quality scales ring & amulet mods, live (PoE 2 Breach catalysts up to 40/50%; PoE 1 catalysts up to 20%); hidden on corrupted items (quality is locked)
 - **Mageblood Legacy effects** (PoE 2) — hover a **Legacy of X** to reveal its effect (the card only shows the name), with the "increased effect per duplicate" maths worked out (base → +N% increased effect → final, applied to every Legacy), matching Path of Building; the duplicate-maths summary stays visible and duplicated Legacies are highlighted green
 - **Charm slot colours** (PoE 2) — a belt's "Has N Charm Slots" line is coloured by the count (**1 red, 2 orange, 3 green**), so it reads at a glance on a page of belts
 - Equivalent pricing across currencies (powered by [poe.ninja](https://poe.ninja/)) — PoE 1 prices shown in Divine & Chaos

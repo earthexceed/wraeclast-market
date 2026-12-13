@@ -11,6 +11,7 @@ export default class ItemElement extends Service {
   parseElement(itemElement: HTMLDivElement): ItemResultsParsedItem {
     return {
       price: {
+        currencyId: this.priceCurrencyId(itemElement),
         currencySlug: this.priceCurrencySlug(itemElement),
         value: this.priceCurrencyValue(itemElement),
       },
@@ -22,6 +23,18 @@ export default class ItemElement extends Service {
         characterName: this.sellerCharacterName(itemElement),
       },
     };
+  }
+
+  // The trade site puts the currency's own id in the price icon's `alt` ("chaos", "exalted", …).
+  // Unlike the name beside the icon it does not change with the language of the page. Null when
+  // the site shows the currency without an icon.
+  private priceCurrencyId(itemElement: HTMLDivElement) {
+    const currencyImageElement = itemElement.querySelector<HTMLImageElement>(
+      '[data-field="price"] .currency-text img'
+    );
+    const currencyId = (currencyImageElement?.getAttribute('alt') || '').trim();
+
+    return currencyId || null;
   }
 
   private priceCurrencySlug(itemElement: HTMLDivElement) {
