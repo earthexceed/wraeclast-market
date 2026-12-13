@@ -100,8 +100,14 @@ describe('Unit | Services | ItemResults | Enhancers | RollQuality', () => {
 
       expect(rollOf(qualityLine('Attribute', 20) + mod('S3 [25—35]', '+36 to Strength'))).to.equal('50%');
       expect(rollOf(qualityLine('Life and Mana', 20) + mod('P3 [60—80]', '+84 to maximum Life'))).to.equal('50%');
-      // Elemental quality is elemental damage: a resistance keeps its shown value.
+      // "Elemental" is a group of this game only, and it is elemental damage: a resistance keeps
+      // its shown value.
+      expect(rollOf(qualityLine('Elemental', 20) + mod('P3 [25—35]', '36% increased Fire Damage'))).to.equal('50%');
       expect(rollOf(qualityLine('Elemental', 20) + mod('S3 [30—40]', '+35% to Fire Resistance'))).to.equal('50%');
+      // Damage "to Spells" is a Caster mod in this game's groups only.
+      expect(
+        rollOf(qualityLine('Caster', 20) + mod('P3 [4—6 to 8—12]', 'Adds 6 to 12 Fire Damage to Spells'))
+      ).to.equal('50%');
     });
   });
 });

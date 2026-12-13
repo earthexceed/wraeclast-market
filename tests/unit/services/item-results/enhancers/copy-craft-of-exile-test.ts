@@ -113,32 +113,46 @@ describe('Unit | Services | ItemResults | Enhancers | CopyCraftOfExile | buildCr
     expect(normal.split('\n')[0]).to.equal('Rarity: Normal');
   });
 
-  it('does not call an item corrupted because one of its mods says the word', () => {
-    const text = buildCraftOfExileText(
-      popup(mod(['explicit'], 'S2', 'Corrupted Blood cannot be inflicted on you') + mod(['explicit'], 'P6 [65—84]', '+70 to maximum Life'))
-    );
+  // Corruption is told from the item's own line, never from the card's text. Both markups are
+  // tried because that text reads differently in each: the live page has no whitespace between
+  // its elements ("…maximum LifeCorrupted"), pretty-printed markup has ("…Life\nCorrupted"), so a
+  // search for the word misses a real corruption in the first and finds a false one in the second.
+  [
+    {markup: 'tight', arrange: (html: string) => html},
+    {markup: 'spaced', arrange: (html: string) => html.replace(/></g, '>\n<')},
+  ].forEach(({markup, arrange}) => {
+    it(`does not call an item corrupted because one of its mods says the word (${markup} markup)`, () => {
+      const text = buildCraftOfExileText(
+        popup(
+          arrange(
+            mod(['explicit'], 'S2', 'Corrupted Blood cannot be inflicted on you') +
+              mod(['explicit'], 'P6 [65—84]', '+70 to maximum Life')
+          )
+        )
+      );
 
-    expect(text).to.equal(
-      [
-        'Rarity: Rare',
-        'Doom Loop',
-        'Sapphire Ring',
-        '--------',
-        '{ Suffix Modifier }',
-        'Corrupted Blood cannot be inflicted on you',
-        '{ Prefix Modifier }',
-        '+70 to maximum Life',
-      ].join('\n')
-    );
-  });
+      expect(text).to.equal(
+        [
+          'Rarity: Rare',
+          'Doom Loop',
+          'Sapphire Ring',
+          '--------',
+          '{ Suffix Modifier }',
+          'Corrupted Blood cannot be inflicted on you',
+          '{ Prefix Modifier }',
+          '+70 to maximum Life',
+        ].join('\n')
+      );
+    });
 
-  it('ends with a Corrupted section when the item carries the corruption line', () => {
-    const corrupted = buildCraftOfExileText(popup(mod(['explicit'], 'P6 [65—84]', '+70 to maximum Life') + CORRUPTED_LINE)) || '';
-    const twiceCorrupted =
-      buildCraftOfExileText(popup(mod(['explicit'], 'P6 [65—84]', '+70 to maximum Life') + TWICE_CORRUPTED_LINE)) || '';
+    it(`ends with a Corrupted section when the item carries the corruption line (${markup} markup)`, () => {
+      const life = mod(['explicit'], 'P6 [65—84]', '+70 to maximum Life');
+      const corrupted = buildCraftOfExileText(popup(arrange(life + CORRUPTED_LINE))) || '';
+      const twiceCorrupted = buildCraftOfExileText(popup(arrange(life + TWICE_CORRUPTED_LINE))) || '';
 
-    expect(corrupted.endsWith('\n--------\nCorrupted')).to.be.true;
-    expect(twiceCorrupted.endsWith('\n--------\nCorrupted')).to.be.true;
+      expect(corrupted.endsWith('\n--------\nCorrupted')).to.be.true;
+      expect(twiceCorrupted.endsWith('\n--------\nCorrupted')).to.be.true;
+    });
   });
 
   it('returns nothing for a card without a header', () => {
